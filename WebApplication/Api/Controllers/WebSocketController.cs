@@ -4,6 +4,7 @@ using System.Text;
 
 namespace Api.Controllers
 {
+    [ApiExplorerSettings(IgnoreApi = true)]
     public sealed class WebSocketController : ControllerBase
     {
         public static event Action<WebSocket> OnConnectionOpen;
