@@ -22,15 +22,14 @@ namespace Api.Controllers
             // "nologin" if cookie is null
             // "max" if server is full
 
-            const string cookieKey = "MyCookie";
-
-            if (Request.Cookies.TryGetValue(cookieKey, out var cookieValue))
+            if (Request.Cookies.TryGetValue(LoginController.CookieKey, out var cookieValue))
             {
+                // todo
+                // fetch discord user from token
+                // create user in database if not exists
+                // generate server signed id and write to response 
                 return Ok(cookieValue);
             }
-
-            var guid = Guid.NewGuid().ToString();
-            Response.Cookies.Append(cookieKey, guid);
 
             return Ok("nologin");
         }

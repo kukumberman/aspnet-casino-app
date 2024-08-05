@@ -1,7 +1,7 @@
 using Api.Models;
+using Api.Services;
 using Api.Utils;
 using Microsoft.Extensions.FileProviders;
-using System.Text.Json;
 
 namespace Api
 {
@@ -13,6 +13,8 @@ namespace Api
 
             // Add services to the container.
             SetupStaticItems(builder);
+
+            builder.Services.AddSingleton<DiscordService>();
 
             builder.Services.AddControllers();
             // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
@@ -69,8 +71,7 @@ namespace Api
             var path = Path.Combine(builder.Environment.ContentRootPath, "items.json");
             var json = File.ReadAllText(path);
 
-            var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-            var items = JsonSerializer.Deserialize<StaticItem[]>(json, options);
+            var items = JsonUtility.Deserialize<StaticItem[]>(json);
 
             var storage = new StaticItemStorage { Items = items };
             builder.Services.AddSingleton(storage);

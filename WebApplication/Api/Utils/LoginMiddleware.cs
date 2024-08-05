@@ -1,12 +1,16 @@
-﻿namespace Api.Utils
+﻿using Api.Services;
+
+namespace Api.Utils
 {
     public sealed class LoginMiddleware
     {
         private readonly RequestDelegate _next;
+        private readonly DiscordService _discordService;
 
-        public LoginMiddleware(RequestDelegate next)
+        public LoginMiddleware(RequestDelegate next, DiscordService discordService)
         {
             _next = next;
+            _discordService = discordService;
         }
 
         public async Task InvokeAsync(HttpContext context)
@@ -15,8 +19,8 @@
 
             if (query.HasValue && query.Value.Equals("?login"))
             {
-                // todo: redirect to discord url instead
-                context.Response.Redirect("https://www.google.com/");
+                var url = _discordService.GetAuthUrl();
+                context.Response.Redirect(url);
                 return;
             }
 
