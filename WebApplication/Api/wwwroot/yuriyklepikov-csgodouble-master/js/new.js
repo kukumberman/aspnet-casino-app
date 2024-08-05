@@ -1,8 +1,12 @@
 /**
  * Created by arkat on 11.01.2016.
  */
+function getHost() {
+	const base = window.location.origin.replace("http", "ws")
+  return base + "/ws"
+}
 
-"use strict";var CASEW=1125;var LAST_BET=0;var MAX_BET=0;var USER="";var RANK=0;var ROUND=0;var HOST="ws://www.csgodouble.com:8080";var WS=null;var showbets=true;function todongers(x){if($("#settings_dongers").is(":checked")){return(x/1000);}
+"use strict";var CASEW=1125;var LAST_BET=0;var MAX_BET=0;var USER="";var RANK=0;var ROUND=0;var HOST=getHost();var WS=null;var showbets=true;function todongers(x){if($("#settings_dongers").is(":checked")){return(x/1000);}
 	return x;}
 function todongersb(x){if($("#settings_dongers").is(":checked")){return(x/1000).toFixed(3);}
 	return x;}

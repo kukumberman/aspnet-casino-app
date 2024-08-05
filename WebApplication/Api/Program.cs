@@ -1,7 +1,9 @@
+using Api.Controllers;
 using Api.Models;
 using Api.Services;
 using Api.Utils;
 using Microsoft.Extensions.FileProviders;
+using System.Net.WebSockets;
 
 namespace Api
 {
@@ -30,12 +32,17 @@ namespace Api
                 app.UseSwaggerUI();
             }
 
+            app.UseWebSockets();
             app.UseHttpsRedirection();
 
             ConfigureStaticFiles(builder, app);
             app.UseAuthorization();
 
             app.MapControllers();
+
+            WebSocketController.OnConnectionOpen += WebSocketController_OnConnectionOpen;
+            WebSocketController.OnConnectionClosed += WebSocketController_OnConnectionClosed;
+            WebSocketController.OnMessage += WebSocketController_OnMessage;
 
             app.Run();
         }
@@ -75,6 +82,21 @@ namespace Api
 
             var storage = new StaticItemStorage { Items = items };
             builder.Services.AddSingleton(storage);
+        }
+
+        private static void WebSocketController_OnConnectionOpen(WebSocket socket)
+        {
+            Console.WriteLine(WebSocketController.Connections.Count);
+        }
+
+        private static void WebSocketController_OnConnectionClosed(WebSocket socket)
+        {
+            Console.WriteLine(WebSocketController.Connections.Count);
+        }
+
+        private static void WebSocketController_OnMessage(WebSocket socket, string message)
+        {
+            Console.WriteLine(message);
         }
     }
 }
