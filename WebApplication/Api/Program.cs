@@ -2,6 +2,7 @@ using Api.Controllers;
 using Api.Models;
 using Api.Services;
 using Api.Utils;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using System.Net.WebSockets;
 
@@ -13,8 +14,16 @@ namespace Api
         {
             var builder = WebApplication.CreateBuilder(args);
 
+            builder.Services.AddHostedService<MyStartupHostedService>();
+
             // Add services to the container.
             SetupStaticItems(builder);
+
+            builder.Services.AddDbContext<CasinoDbContext>(options =>
+            {
+                var connectionString = builder.Configuration.GetConnectionString("SqlServer");
+                options.UseSqlServer(connectionString);
+            });
 
             builder.Services.AddSingleton<DiscordService>();
 
