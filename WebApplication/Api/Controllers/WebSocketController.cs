@@ -17,6 +17,7 @@ namespace Api.Controllers
         public static event Action<WebSocket, string> OnMessage;
 
         public static readonly List<WebSocket> Connections = new();
+        private static readonly Dictionary<WebSocket, string> ConnectionToUserId = new();
 
         private readonly IServiceProvider _serviceProvider;
         private readonly CasinoDbContext _dbContext;
@@ -80,6 +81,7 @@ namespace Api.Controllers
             _messageDispatcher.AddListener(listener);
 
             Connections.Add(webSocket);
+            ConnectionToUserId.Add(webSocket, userId);
             OnConnectionOpen?.Invoke(webSocket);
 
             while (true)
@@ -89,6 +91,7 @@ namespace Api.Controllers
                 if (closed)
                 {
                     Connections.Remove(webSocket);
+                    ConnectionToUserId.Remove(webSocket);
                     OnConnectionClosed?.Invoke(webSocket);
 
                     break;
@@ -149,6 +152,11 @@ namespace Api.Controllers
         public static string SerializeJson(object value)
         {
             return JsonSerializer.Serialize(value);
+        }
+
+        public static string GetUserId(WebSocket socket)
+        {
+            return ConnectionToUserId[socket];
         }
     }
 }

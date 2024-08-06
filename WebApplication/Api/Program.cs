@@ -34,6 +34,7 @@ namespace Api
 
             builder.Services.AddSingleton<DiscordService>();
             builder.Services.AddSingleton(tokenService);
+            builder.Services.AddSingleton<RouletteService>();
 
             builder.Services
                 .AddAuthentication(options =>

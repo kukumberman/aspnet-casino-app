@@ -1,6 +1,7 @@
 ﻿using Api.Controllers;
 using Api.Models;
 using Api.Models.Legacy;
+using Api.Services;
 using Microsoft.EntityFrameworkCore;
 using System.Net.WebSockets;
 using System.Text.RegularExpressions;
@@ -16,6 +17,7 @@ namespace Api.Utils
         private readonly IServiceProvider _serviceProvider;
 
         private readonly CasinoDbContext _dbContext;
+        private readonly RouletteService _rouletteService;
 
         public WebsocketMessageListener(
             WebSocket socket,
@@ -28,6 +30,7 @@ namespace Api.Utils
             _serviceProvider = serviceProvider;
 
             _dbContext = _serviceProvider.GetService<CasinoDbContext>()!;
+            _rouletteService = serviceProvider.GetRequiredService<RouletteService>();
         }
 
         [Message(MessageTypes.Chat)]
@@ -158,9 +161,21 @@ namespace Api.Utils
 
             await _dbContext.SaveChangesAsync();
 
-            var balanceResponse = new BalanceServerMessage { balance = user.Balance };
-
-            await SendJsonObjectAsync(balanceResponse);
+            var betConfirmResponse = new BetConfirmServerMessage
+            {
+                balance = user.Balance,
+                bet = new BetConfirmServerMessage.BetObject
+                {
+                    lower = message.lower,
+                    upper = message.upper,
+                    amount = message.amount,
+                    betid = 0, // todo
+                },
+                mybr = 1, // todo
+                br = 3, // todo
+                exec = 100, // todo
+            };
+            await SendJsonObjectAsync(betConfirmResponse);
 
             var betResponse = new BetServerMessage
             {
@@ -173,15 +188,8 @@ namespace Api.Utils
                     icon = user.Avatar32,
                     name = user.Name,
                 },
+                sums = _rouletteService.GetSums(),
             };
-
-            const int GreenIndex = 0;
-            const int RedIndex = 1;
-            const int BlackIndex = 2;
-
-            betResponse.sums[RedIndex] = 200;
-            betResponse.sums[GreenIndex] = 100;
-            betResponse.sums[BlackIndex] = 300;
 
             var betJson = WebSocketController.SerializeJson(betResponse);
 

@@ -1,11 +1,26 @@
 ﻿using Api.Controllers;
 using Api.Models.Legacy;
+using Microsoft.EntityFrameworkCore;
 using System.Net.WebSockets;
 
 namespace Api.Services
 {
     public sealed class MyBackgroundService : BackgroundService
     {
+        private readonly IServiceScopeFactory _serviceScopeFactory;
+
+        private CasinoDbContext _dbContext;
+        private RouletteService _rouletteService;
+
+        public MyBackgroundService(
+            IServiceScopeFactory serviceScopeFactory,
+            RouletteService rouletteService
+        )
+        {
+            _serviceScopeFactory = serviceScopeFactory;
+            _rouletteService = rouletteService;
+        }
+
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             WebSocketController.OnConnectionOpen += WebSocketController_OnConnectionOpen;
@@ -13,8 +28,7 @@ namespace Api.Services
 
             while (!stoppingToken.IsCancellationRequested)
             {
-                await Task.Delay(1000);
-                Console.WriteLine(DateTime.Now.ToString("O"));
+                await _rouletteService.BeginRoll();
             }
 
             WebSocketController.OnConnectionOpen -= WebSocketController_OnConnectionOpen;
@@ -23,6 +37,8 @@ namespace Api.Services
 
         private async void WebSocketController_OnConnectionOpen(WebSocket socket)
         {
+            await SendHelloMessage(socket);
+
             await SendLoginsMessage();
         }
 
@@ -44,6 +60,40 @@ namespace Api.Services
             {
                 await WebSocketController.SendTextAsync(socket, json);
             }
+        }
+
+        private async Task SendHelloMessage(WebSocket socket)
+        {
+            using var scope = _serviceScopeFactory.CreateScope();
+
+            _dbContext = scope.ServiceProvider.GetRequiredService<CasinoDbContext>();
+
+            var userId = WebSocketController.GetUserId(socket);
+
+            var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user == null)
+            {
+                return;
+            }
+
+            var response = new HelloServerMessage
+            {
+                count = _rouletteService.GetSecondsToNextRoll(),
+                user = user.SteamID64,
+                rank = user.Rank,
+                balance = user.Balance,
+                rolls = _rouletteService.GetRollHistory(10),
+                last_wobble = _rouletteService.LastWobble,
+                maxbet = _rouletteService.MaxBet,
+                minbet = _rouletteService.MinBet,
+                br = _rouletteService.MaxBetsPerRoll,
+                accept = _rouletteService.CountdownSeconds,
+                chat = 0,
+                chatb = 0,
+            };
+
+            await WebSocketController.SendJsonObjectAsync(socket, response);
         }
     }
 }
