@@ -1,4 +1,5 @@
 ﻿using Api.Models;
+using Api.Models.Legacy;
 using Api.Services;
 using Api.Utils;
 using Microsoft.AspNetCore.Mvc;
@@ -70,7 +71,7 @@ namespace Api.Controllers
                     Balance = 0,
                     Avatar184 = string.Format("/80/{0}_full.jpg", defaultAvatarId),
                     Avatar32 = string.Format("/80/{0}.jpg", defaultAvatarId),
-                    Rank = 0,
+                    Rank = RankConstants.Default,
                     Promocode = null,
                 };
 
