@@ -1,6 +1,11 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Api.Services;
+using Api.Utils;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using System.Net.WebSockets;
+using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 
 namespace Api.Controllers
 {
@@ -13,9 +18,26 @@ namespace Api.Controllers
 
         public static readonly List<WebSocket> Connections = new();
 
+        private readonly IServiceProvider _serviceProvider;
+        private readonly CasinoDbContext _dbContext;
+        private readonly TokenService _tokenService;
+
         private const int BufferLength = 1024 * 4;
         private byte[] _buffer = new byte[BufferLength];
         private List<byte> _messageBytes = new List<byte>(BufferLength);
+
+        private MessageDispatcher _messageDispatcher = new("type");
+
+        public WebSocketController(
+            IServiceProvider serviceProvider,
+            CasinoDbContext dbContext,
+            TokenService tokenService
+        )
+        {
+            _serviceProvider = serviceProvider;
+            _dbContext = dbContext;
+            _tokenService = tokenService;
+        }
 
         [Route("/ws/{token}")]
         public async Task RequestHandler(string token)
@@ -26,9 +48,36 @@ namespace Api.Controllers
                 return;
             }
 
-            Console.WriteLine(token);
+            var userClaims = _tokenService.ValidateToken(token);
+
+            if (userClaims == null)
+            {
+                HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
+
+            var claimUserId = userClaims.FindFirst(ClaimTypes.NameIdentifier);
+
+            if (claimUserId == null)
+            {
+                HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
+            var userId = claimUserId.Value;
+
+            var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user == null)
+            {
+                HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
 
             using var webSocket = await HttpContext.WebSockets.AcceptWebSocketAsync();
+
+            var listener = new WebsocketMessageListener(webSocket, userId, _serviceProvider);
+
+            _messageDispatcher.AddListener(listener);
 
             Connections.Add(webSocket);
             OnConnectionOpen?.Invoke(webSocket);
@@ -76,20 +125,25 @@ namespace Api.Controllers
 
                     OnMessage?.Invoke(socket, message);
 
-                    // test
-                    await SendAsync(socket, message);
+                    await _messageDispatcher.TryHandleJsonMessage(message);
                 }
             }
 
             return false;
         }
 
-        private static async Task SendAsync(WebSocket socket, string text)
+        public static async Task SendTextAsync(WebSocket socket, string text)
         {
             var bytes = Encoding.UTF8.GetBytes(text);
             var buffer = new ArraySegment<byte>(bytes);
 
             await socket.SendAsync(buffer, WebSocketMessageType.Text, true, CancellationToken.None);
+        }
+
+        public static async Task SendJsonObjectAsync(WebSocket socket, object data)
+        {
+            var json = JsonSerializer.Serialize(data);
+            await SendTextAsync(socket, json);
         }
     }
 }
