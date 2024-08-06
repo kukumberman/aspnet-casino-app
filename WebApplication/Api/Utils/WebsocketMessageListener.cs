@@ -50,7 +50,12 @@ namespace Api.Utils
                 lang = message.lang,
             };
 
-            await SendJsonObjectAsync(response);
+            var json = WebSocketController.SerializeJson(response);
+
+            foreach (var socket in WebSocketController.Connections)
+            {
+                await WebSocketController.SendTextAsync(socket, json);
+            }
         }
 
         [Message(MessageTypes.Bet)]
