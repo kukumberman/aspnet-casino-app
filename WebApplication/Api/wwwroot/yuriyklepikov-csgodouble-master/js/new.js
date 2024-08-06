@@ -10,7 +10,7 @@ function getHost() {
 	return x;}
 function todongersb(x){if($("#settings_dongers").is(":checked")){return(x/1000).toFixed(3);}
 	return x;}
-var snapX=0;var R=0.999;var S=0.01;var tf=0;var vi=0;var animStart=0;var isMoving=false;var LOGR=Math.log(R);var $CASE=null;var $BANNER=null;var $CHATAREA=null;var SCROLL=true;var LANG=1;var IGNORE=[];var sounds_rolling=new Audio('sounds/rolling.wav');sounds_rolling.volume=0.5;var sounds_tone=new Audio('sounds/tone.wav');sounds_tone.volume=0.75;function play_sound(x){var conf=$("#settings_sounds").is(":checked");if(conf){if(x=="roll"){sounds_rolling.play();}else if(x=="finish"){sounds_tone.play();}}}
+var snapX=0;var R=0.999;var S=0.01;var tf=0;var vi=0;var animStart=0;var isMoving=false;var LOGR=Math.log(R);var $CASE=null;var $BANNER=null;var $CHATAREA=null;var SCROLL=true;var LANG="1";var IGNORE=[];var sounds_rolling=new Audio('sounds/rolling.wav');sounds_rolling.volume=0.5;var sounds_tone=new Audio('sounds/tone.wav');sounds_tone.volume=0.75;function play_sound(x){var conf=$("#settings_sounds").is(":checked");if(conf){if(x=="roll"){sounds_rolling.play();}else if(x=="finish"){sounds_tone.play();}}}
 function snapRender(x,wobble){CASEW=$("#case").width();if(isMoving){return;}else if(typeof x==='undefined'){view(snapX);}else{var order=[1,14,2,13,3,12,4,0,11,5,10,6,9,7,8];var index=0;for(var i=0;i<order.length;i++){if(x==order[i]){index=i;break;}}
 	var max=34;var min=-34;var w=Math.floor(wobble*(max-min+1)+min);var dist=index*75+36+w;dist+=1125*5;snapX=dist;view(snapX);}}
 function spin(m){var x=m.roll;play_sound("roll");var order=[1,14,2,13,3,12,4,0,11,5,10,6,9,7,8];var index=0;for(var i=0;i<order.length;i++){if(x==order[i]){index=i;break;}}
