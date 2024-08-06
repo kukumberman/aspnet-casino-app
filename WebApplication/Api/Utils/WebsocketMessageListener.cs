@@ -40,6 +40,13 @@ namespace Api.Utils
                 return;
             }
 
+            // todo
+            // check if "/send <userId> <amount>"
+            // if true:
+            // 1. send balance to that user (if user exists and enough balance)
+            // 2. send alert message to current user
+            // 3. dont send message in global chat
+
             var response = new ChatServerMessage
             {
                 msg = message.msg,
@@ -59,11 +66,91 @@ namespace Api.Utils
         }
 
         [Message(MessageTypes.Bet)]
-        public void OnBet(BetClientMessage message)
+        public async void OnBet(BetClientMessage message)
         {
             // Dima
             // it will NOT execute this method when "amount" is string
             // int.Parse("1.1e+3", NumberStyles.Float);
+
+            var user = await GetUser();
+
+            if (user == null)
+            {
+                return;
+            }
+
+            if (!message.IsRed() && !message.IsGreen() && !message.IsBlack())
+            {
+                var response = new ErrorServerMessage { error = "Bet malformed", enable = true, };
+
+                await SendJsonObjectAsync(response);
+
+                return;
+            }
+
+            if (message.amount <= 0)
+            {
+                var response = new ErrorServerMessage
+                {
+                    error = $"You can not bet amount of {message.amount}",
+                    enable = true,
+                };
+
+                await SendJsonObjectAsync(response);
+
+                return;
+            }
+
+            if (user.Balance == 0 || user.Balance < message.amount)
+            {
+                var response = new ErrorServerMessage
+                {
+                    error = "You don't have enough balance!",
+                    enable = true,
+                };
+
+                await SendJsonObjectAsync(response);
+
+                return;
+            }
+
+            // todo: check for current round state and allow bet only when idling
+
+            user.Balance -= message.amount;
+
+            await _dbContext.SaveChangesAsync();
+
+            var balanceResponse = new BalanceServerMessage { balance = user.Balance };
+
+            await SendJsonObjectAsync(balanceResponse);
+
+            var betResponse = new BetServerMessage
+            {
+                bet = new BetServerMessage.BetObject
+                {
+                    user = user.SteamID64,
+                    lower = message.lower,
+                    upper = message.upper,
+                    amount = message.amount,
+                    icon = user.Avatar32,
+                    name = user.Name,
+                },
+            };
+
+            const int GreenIndex = 0;
+            const int RedIndex = 1;
+            const int BlackIndex = 2;
+
+            betResponse.sums[RedIndex] = 200;
+            betResponse.sums[GreenIndex] = 100;
+            betResponse.sums[BlackIndex] = 300;
+
+            var betJson = WebSocketController.SerializeJson(betResponse);
+
+            foreach (var socket in WebSocketController.Connections)
+            {
+                await WebSocketController.SendTextAsync(socket, betJson);
+            }
         }
 
         [Message(MessageTypes.Balance)]
