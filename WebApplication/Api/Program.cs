@@ -16,6 +16,7 @@ namespace Api
             var builder = WebApplication.CreateBuilder(args);
 
             builder.Services.AddHostedService<MyStartupHostedService>();
+            builder.Services.AddHostedService<MyBackgroundService>();
 
             // Add services to the container.
             SetupStaticItems(builder);
@@ -68,8 +69,6 @@ namespace Api
 
             app.MapControllers();
 
-            WebSocketController.OnConnectionOpen += WebSocketController_OnConnectionOpen;
-            WebSocketController.OnConnectionClosed += WebSocketController_OnConnectionClosed;
             WebSocketController.OnMessage += WebSocketController_OnMessage;
 
             app.Run();
@@ -110,16 +109,6 @@ namespace Api
 
             var storage = new StaticItemStorage { Items = items };
             builder.Services.AddSingleton(storage);
-        }
-
-        private static void WebSocketController_OnConnectionOpen(WebSocket socket)
-        {
-            Console.WriteLine(WebSocketController.Connections.Count);
-        }
-
-        private static void WebSocketController_OnConnectionClosed(WebSocket socket)
-        {
-            Console.WriteLine(WebSocketController.Connections.Count);
         }
 
         private static void WebSocketController_OnMessage(WebSocket socket, string message)

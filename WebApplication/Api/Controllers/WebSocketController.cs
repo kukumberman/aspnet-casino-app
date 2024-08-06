@@ -142,8 +142,13 @@ namespace Api.Controllers
 
         public static async Task SendJsonObjectAsync(WebSocket socket, object data)
         {
-            var json = JsonSerializer.Serialize(data);
+            var json = SerializeJson(data);
             await SendTextAsync(socket, json);
+        }
+
+        public static string SerializeJson(object value)
+        {
+            return JsonSerializer.Serialize(value);
         }
     }
 }

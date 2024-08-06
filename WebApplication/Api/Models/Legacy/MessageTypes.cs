@@ -5,6 +5,7 @@
         public const string Chat = "chat";
         public const string Bet = "bet";
         public const string Balance = "balance";
+        public const string Logins = "logins";
     }
 
     public sealed class ChatClientMessage
@@ -43,5 +44,11 @@
         public string user { get; set; }
         public int rank { get; set; }
         public string lang { get; set; }
+    }
+
+    public sealed class LoginsServerMessage
+    {
+        public string type => MessageTypes.Logins;
+        public int count { get; set; }
     }
 }
