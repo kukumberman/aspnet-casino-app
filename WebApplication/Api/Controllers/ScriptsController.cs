@@ -1,6 +1,9 @@
 ﻿using Api.Models;
 using Api.Models.Legacy;
+using Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using System.Text.Json;
 
 namespace Api.Controllers
@@ -10,28 +13,57 @@ namespace Api.Controllers
     public sealed class ScriptsController : ControllerBase
     {
         private readonly StaticItemStorage _staticItemStorage;
+        private readonly CasinoDbContext _dbContext;
+        private readonly TokenService _tokenService;
 
-        public ScriptsController(StaticItemStorage staticItemStorage)
+        public ScriptsController(
+            StaticItemStorage staticItemStorage,
+            CasinoDbContext dbContext,
+            TokenService tokenService
+        )
         {
             _staticItemStorage = staticItemStorage;
+            _dbContext = dbContext;
+            _tokenService = tokenService;
         }
 
         [HttpGet("getToken.php")]
-        public IActionResult GetToken()
+        public async Task<IActionResult> GetToken()
         {
             // "nologin" if cookie is null
             // "max" if server is full
 
-            if (Request.Cookies.TryGetValue(LoginController.CookieKey, out var cookieValue))
+            IActionResult NoLogin() => Ok("nologin");
+
+            if (!Request.Cookies.TryGetValue(LoginController.CookieKey, out var cookieValue))
             {
-                // todo
-                // fetch discord user from token
-                // create user in database if not exists
-                // generate server signed id and write to response 
-                return Ok(cookieValue);
+                return NoLogin();
             }
 
-            return Ok("nologin");
+            var userClaims = _tokenService.ValidateToken(cookieValue);
+
+            if (userClaims == null)
+            {
+                return NoLogin();
+            }
+
+            var claimUserId = userClaims.FindFirst(ClaimTypes.NameIdentifier);
+
+            if (claimUserId == null)
+            {
+                return NoLogin();
+            }
+
+            var userId = claimUserId.Value;
+
+            var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user == null)
+            {
+                return NoLogin();
+            }
+
+            return Ok(cookieValue);
         }
 
         [HttpGet("_get_bank.php")]

@@ -1,5 +1,8 @@
-﻿using Api.Services;
+﻿using Api.Models;
+using Api.Services;
+using Api.Utils;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Api.Controllers
 {
@@ -10,10 +13,18 @@ namespace Api.Controllers
         public const string CookieKey = "access_token";
 
         private readonly DiscordService _discordService;
+        private readonly CasinoDbContext _dbContext;
+        private readonly TokenService _tokenService;
 
-        public LoginController(DiscordService discordService)
+        public LoginController(
+            DiscordService discordService,
+            CasinoDbContext dbContext,
+            TokenService tokenService
+        )
         {
             _discordService = discordService;
+            _dbContext = dbContext;
+            _tokenService = tokenService;
         }
 
         [HttpGet(DiscordService.CallbackPath)]
@@ -33,15 +44,47 @@ namespace Api.Controllers
 
             var (success, tokenObj) = await _discordService.ExchangeCodeForAccessToken(code);
 
-            if (success)
+            if (!success)
             {
-                var cookieValue = tokenObj["access_token"].ToString();
-                var expiresIn = tokenObj["expires_in"].GetValue<int>();
-
-                return SetCookieAndRedirect(cookieValue, expiresIn);
+                return BadRequest(tokenObj);
             }
 
-            return BadRequest(tokenObj);
+            var userObj = await DiscordApi.GetUserFromToken(tokenObj);
+
+            var discordId = userObj["id"].ToString();
+
+            var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.DiscordId == discordId);
+
+            if (user == null)
+            {
+                var name = (userObj["global_name"] ?? userObj["username"]).ToString();
+
+                const string defaultAvatarId = "fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb";
+
+                user = new User
+                {
+                    Id = Guid.NewGuid().ToString(),
+                    DiscordId = discordId,
+                    SteamID64 = null,
+                    Name = name,
+                    Balance = 0,
+                    Avatar184 = string.Format("/80/{0}_full.jpg", defaultAvatarId),
+                    Avatar32 = string.Format("/80/{0}.jpg", defaultAvatarId),
+                    Rank = 0,
+                    Promocode = null,
+                };
+
+                await _dbContext.Users.AddAsync(user);
+
+                await _dbContext.SaveChangesAsync();
+            }
+
+            var expiresIn = tokenObj["expires_in"].GetValue<int>();
+            var duration = TimeSpan.FromSeconds(expiresIn);
+
+            var token = _tokenService.GenerateToken(user.Id, [], duration);
+
+            return SetCookieAndRedirect(token, expiresIn);
         }
 
         private IActionResult SetCookieAndRedirect(string value, int seconds)

@@ -2,6 +2,7 @@ using Api.Controllers;
 using Api.Models;
 using Api.Services;
 using Api.Utils;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using System.Net.WebSockets;
@@ -25,7 +26,25 @@ namespace Api
                 options.UseSqlServer(connectionString);
             });
 
+            var jwtSigningKey = builder.Configuration.GetValue<string>(
+                "AppPrivateConfig:Jwt:SigningKey"
+            );
+            var tokenService = new TokenService(jwtSigningKey);
+
             builder.Services.AddSingleton<DiscordService>();
+            builder.Services.AddSingleton(tokenService);
+
+            builder.Services
+                .AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+                    options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+                })
+                .AddJwtBearer(options =>
+                {
+                    options.TokenValidationParameters = tokenService.GetTokenValidationParameters();
+                });
 
             builder.Services.AddControllers();
             // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
