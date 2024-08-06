@@ -3,11 +3,14 @@ using Api.Models;
 using Api.Models.Legacy;
 using Microsoft.EntityFrameworkCore;
 using System.Net.WebSockets;
+using System.Text.RegularExpressions;
 
 namespace Api.Utils
 {
     public sealed class WebsocketMessageListener
     {
+        private static Regex RegexSend = new Regex("^\\/send ([0-9]+) (-*[0-9]+)");
+
         private readonly WebSocket _socket;
         private readonly string _userId;
         private readonly IServiceProvider _serviceProvider;
@@ -40,12 +43,47 @@ namespace Api.Utils
                 return;
             }
 
-            // todo
-            // check if "/send <userId> <amount>"
-            // if true:
-            // 1. send balance to that user (if user exists and enough balance)
-            // 2. send alert message to current user
-            // 3. dont send message in global chat
+            var matches = RegexSend.Matches(message.msg);
+
+            if (matches.Count == 1)
+            {
+                var m = matches[0];
+                var userId = m.Groups[1].Value;
+                var amount = m.Groups[2].Value;
+
+                var receiver = await _dbContext.Users.FirstOrDefaultAsync(
+                    u => u.DiscordId == userId
+                );
+
+                if (
+                    receiver == null
+                    || user.Id == receiver.Id
+                    || !int.TryParse(amount, out var amountAsNumber)
+                    || amountAsNumber <= 0
+                    || amountAsNumber > user.Balance
+                )
+                {
+                    var errorResponse = new ErrorServerMessage
+                    {
+                        error = "Failed to send balance",
+                    };
+                    await SendJsonObjectAsync(errorResponse);
+                    return;
+                }
+
+                receiver.Balance += amountAsNumber;
+                user.Balance -= amountAsNumber;
+
+                await _dbContext.SaveChangesAsync();
+
+                var alertResponse = new AlertServerMessage
+                {
+                    alert = $"You successfully sent {amountAsNumber} to user {userId}",
+                    balance = user.Balance,
+                };
+                await SendJsonObjectAsync(alertResponse);
+                return;
+            }
 
             var response = new ChatServerMessage
             {
