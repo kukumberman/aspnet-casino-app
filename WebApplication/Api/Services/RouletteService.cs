@@ -1,6 +1,7 @@
 ﻿using System.Net.WebSockets;
 using Api.Controllers;
 using Api.Models.Legacy;
+using Api.Utils;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Services
@@ -16,10 +17,12 @@ namespace Api.Services
 
         private DateTime _rollStartedAt;
         private List<HelloServerMessage.RollObject> _rollHistory = [];
+        private RouletteRandom _random;
 
         private CasinoDbContext _dbContext;
 
         private readonly IServiceScopeFactory _serviceScopeFactory;
+        private readonly string _serverSeedSalt;
 
         public int CountdownSeconds => DefaultCountdownSeconds;
         public int PreRollSeconds => 1;
@@ -30,9 +33,16 @@ namespace Api.Services
         public float LastWobble { get; private set; }
         public RouletteState CurrentState { get; private set; }
 
-        public RouletteService(IServiceScopeFactory serviceScopeFactory)
+        public RouletteService(
+            IServiceScopeFactory serviceScopeFactory,
+            IConfiguration configuration
+        )
         {
             _serviceScopeFactory = serviceScopeFactory;
+
+            _serverSeedSalt = configuration
+                .GetRequiredSection("AppPrivateConfig:Roulette:ServerSeedSalt")
+                .Value;
 
             LastWobble = 0.5f;
         }
@@ -59,7 +69,19 @@ namespace Api.Services
             using var scope = _serviceScopeFactory.CreateScope();
             _dbContext = scope.ServiceProvider.GetRequiredService<CasinoDbContext>();
 
-            _rollStartedAt = DateTime.UtcNow;
+            var now = DateTime.UtcNow;
+
+            if (_rollStartedAt.Date != now.Date)
+            {
+                var serverSeed = RouletteRandomUtility.GenerateServerSeed(
+                    now.Date,
+                    _serverSeedSalt
+                );
+                var lotto = RouletteRandomUtility.GenerateLotto(serverSeed);
+                _random = new RouletteRandom(serverSeed, lotto);
+            }
+
+            _rollStartedAt = now;
 
             CurrentState = RouletteState.AcceptBets;
             await Task.Delay(TimeSpan.FromSeconds(CountdownSeconds));
@@ -79,6 +101,16 @@ namespace Api.Services
             return _rollHistory.TakeLast(count).ToList();
         }
 
+        public int[] PredictRolls(int count)
+        {
+            var round = GetCurrentRound();
+
+            return Enumerable
+                .Range(0, count)
+                .Select(n => _random.GenerateRoll(round + n))
+                .ToArray();
+        }
+
         public int[] GetSums()
         {
             int[] sums = new int[3];
@@ -90,18 +122,19 @@ namespace Api.Services
 
         private void Spin()
         {
-            int rollid = _rollHistory.Count;
-            int rollNumber = Random.Shared.Next(0, 15);
+            int rollid = GetCurrentRound();
+            int rollNumber = _random.GenerateRoll(rollid);
 
             LastWobble = (float)Random.Shared.NextDouble();
 
-            var roll = new HelloServerMessage.RollObject
-            {
-                roll = rollNumber,
-                rollid = rollid
-            };
+            var roll = new HelloServerMessage.RollObject { roll = rollNumber, rollid = rollid };
 
             _rollHistory.Add(roll);
+        }
+
+        private int GetCurrentRound()
+        {
+            return _rollHistory.Count;
         }
 
         private async Task BroadcastPreRoll()

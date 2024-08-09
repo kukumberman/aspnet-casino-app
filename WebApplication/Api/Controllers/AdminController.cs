@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Api.Services;
+using Api.Utils;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Controllers
@@ -8,10 +10,12 @@ namespace Api.Controllers
     public sealed class AdminController : ControllerBase
     {
         private readonly CasinoDbContext _dbContext;
+        private readonly RouletteService _rouletteService;
 
-        public AdminController(CasinoDbContext dbContext)
+        public AdminController(CasinoDbContext dbContext, RouletteService rouletteService)
         {
             _dbContext = dbContext;
+            _rouletteService = rouletteService;
         }
 
         [HttpGet("Users")]
@@ -33,6 +37,35 @@ namespace Api.Controllers
             }
 
             return NotFound();
+        }
+
+        [HttpGet("RandomExample")]
+        public IActionResult RandomExample()
+        {
+            // https://web.archive.org/web/20160405210208/http://www.csgodouble.com/rolls.php
+            // https://web.archive.org/web/20160406022953/http://www.csgodouble.com/rolls.php?date=2016-04-04
+
+            var random = new RouletteRandom(
+                "dbbabb5e1ad5e6481f458169fcf0094c35fff344f83efd7187748e4d2a192176",
+                "1819213238"
+            );
+
+            var round = 250920;
+
+            var rolls = Enumerable
+                .Range(0, 10)
+                .Select(n => random.GenerateRoll(round + n))
+                .ToArray();
+
+            return Ok(rolls);
+        }
+
+        [HttpGet("PredictRolls")]
+        public IActionResult PredictRolls()
+        {
+            var rolls = _rouletteService.PredictRolls(10);
+
+            return Ok(rolls);
         }
     }
 }
