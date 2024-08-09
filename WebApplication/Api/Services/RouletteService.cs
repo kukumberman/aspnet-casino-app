@@ -1,7 +1,7 @@
-﻿using Api.Controllers;
+﻿using System.Net.WebSockets;
+using Api.Controllers;
 using Api.Models.Legacy;
 using Microsoft.EntityFrameworkCore;
-using System.Net.WebSockets;
 
 namespace Api.Services
 {
@@ -39,13 +39,19 @@ namespace Api.Services
 
         public int GetSecondsToNextRoll()
         {
-            var next = _rollStartedAt.AddSeconds(CountdownSeconds + SpinSeconds);
+            var now = DateTime.UtcNow;
 
-            var elapsed = next - DateTime.UtcNow;
+            var next = _rollStartedAt.AddSeconds(CountdownSeconds);
 
+            if (now > next)
+            {
+                var offset = CountdownSeconds + PreRollSeconds + SpinSeconds + CountdownSeconds;
+                next = _rollStartedAt.AddSeconds(offset);
+            }
+
+            var elapsed = next - now;
             var elapsedSeconds = (int)Math.Floor(elapsed.TotalSeconds);
-
-            return elapsedSeconds + 0;
+            return elapsedSeconds;
         }
 
         public async Task BeginRoll()
