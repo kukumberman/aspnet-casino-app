@@ -19,9 +19,19 @@ namespace Api.Services
             var baseUrl = feature.Addresses.ToArray()[0];
             _callbackUrl = baseUrl + CallbackPath;
 
-            var section = configuration.GetSection("AppPrivateConfig:Discord");
+            var section = configuration.GetRequiredSection("AppPrivateConfig:Discord");
             _clientId = section["ClientId"];
             _clientSecret = section["ClientSecret"];
+
+            if (string.IsNullOrEmpty(_clientId))
+            {
+                throw new ArgumentNullException(nameof(_clientId));
+            }
+
+            if (string.IsNullOrEmpty(_clientSecret))
+            {
+                throw new ArgumentNullException(nameof(_clientSecret));
+            }
         }
 
         public string GetAuthUrl()
