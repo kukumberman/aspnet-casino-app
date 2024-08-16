@@ -20,7 +20,6 @@ namespace Api.Controllers
         private static readonly Dictionary<WebSocket, string> ConnectionToUserId = new();
 
         private readonly IServiceProvider _serviceProvider;
-        private readonly CasinoDbContext _dbContext;
         private readonly TokenService _tokenService;
 
         private const int BufferLength = 1024 * 4;
@@ -29,14 +28,9 @@ namespace Api.Controllers
 
         private MessageDispatcher _messageDispatcher = new("type");
 
-        public WebSocketController(
-            IServiceProvider serviceProvider,
-            CasinoDbContext dbContext,
-            TokenService tokenService
-        )
+        public WebSocketController(IServiceProvider serviceProvider, TokenService tokenService)
         {
             _serviceProvider = serviceProvider;
-            _dbContext = dbContext;
             _tokenService = tokenService;
         }
 
@@ -66,7 +60,10 @@ namespace Api.Controllers
             }
             var userId = claimUserId.Value;
 
-            var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
+            using var scope = _serviceProvider.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<CasinoDbContext>();
+
+            var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
 
             if (user == null)
             {

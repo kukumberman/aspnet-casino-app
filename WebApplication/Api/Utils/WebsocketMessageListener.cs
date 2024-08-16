@@ -16,8 +16,8 @@ namespace Api.Utils
         private readonly string _userId;
         private readonly IServiceProvider _serviceProvider;
 
-        private readonly CasinoDbContext _dbContext;
         private readonly RouletteService _rouletteService;
+        private CasinoDbContext _dbContext;
 
         public WebsocketMessageListener(
             WebSocket socket,
@@ -29,7 +29,6 @@ namespace Api.Utils
             _userId = userId;
             _serviceProvider = serviceProvider;
 
-            _dbContext = _serviceProvider.GetService<CasinoDbContext>()!;
             _rouletteService = serviceProvider.GetRequiredService<RouletteService>();
         }
 
@@ -38,6 +37,9 @@ namespace Api.Utils
         {
             // Dima:
             // it will NOT execute this method when "lang" is number
+
+            using var scope = _serviceProvider.CreateScope();
+            _dbContext = scope.ServiceProvider.GetRequiredService<CasinoDbContext>();
 
             var user = await GetUser();
 
@@ -125,6 +127,9 @@ namespace Api.Utils
             // Dima
             // it will NOT execute this method when "amount" is string
             // int.Parse("1.1e+3", NumberStyles.Float);
+
+            using var scope = _serviceProvider.CreateScope();
+            _dbContext = scope.ServiceProvider.GetRequiredService<CasinoDbContext>();
 
             var user = await GetUser();
 
@@ -215,6 +220,9 @@ namespace Api.Utils
         [Message(MessageTypes.Balance)]
         public async Task OnBalance(BalanceClientMessage message)
         {
+            using var scope = _serviceProvider.CreateScope();
+            _dbContext = scope.ServiceProvider.GetRequiredService<CasinoDbContext>();
+
             var user = await GetUser();
 
             if (user == null)

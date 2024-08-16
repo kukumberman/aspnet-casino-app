@@ -9,7 +9,6 @@ namespace Api.Services
     {
         private readonly IServiceScopeFactory _serviceScopeFactory;
 
-        private CasinoDbContext _dbContext;
         private RouletteService _rouletteService;
 
         public MyBackgroundService(
@@ -66,11 +65,11 @@ namespace Api.Services
         {
             using var scope = _serviceScopeFactory.CreateScope();
 
-            _dbContext = scope.ServiceProvider.GetRequiredService<CasinoDbContext>();
+            var dbContext = scope.ServiceProvider.GetRequiredService<CasinoDbContext>();
 
             var userId = WebSocketController.GetUserId(socket);
 
-            var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
+            var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
 
             if (user == null)
             {
