@@ -1,3 +1,4 @@
+using System.Net.WebSockets;
 using Api.Controllers;
 using Api.Models;
 using Api.Services;
@@ -5,7 +6,6 @@ using Api.Utils;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
-using System.Net.WebSockets;
 
 namespace Api
 {
@@ -36,8 +36,8 @@ namespace Api
             builder.Services.AddSingleton(tokenService);
             builder.Services.AddSingleton<RouletteService>();
 
-            builder.Services
-                .AddAuthentication(options =>
+            builder
+                .Services.AddAuthentication(options =>
                 {
                     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
                     options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;

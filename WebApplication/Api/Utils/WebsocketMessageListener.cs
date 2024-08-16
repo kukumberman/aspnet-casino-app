@@ -1,10 +1,10 @@
-﻿using Api.Controllers;
+﻿using System.Net.WebSockets;
+using System.Text.RegularExpressions;
+using Api.Controllers;
 using Api.Models;
 using Api.Models.Legacy;
 using Api.Services;
 using Microsoft.EntityFrameworkCore;
-using System.Net.WebSockets;
-using System.Text.RegularExpressions;
 
 namespace Api.Utils
 {
@@ -54,8 +54,8 @@ namespace Api.Utils
                 var userId = m.Groups[1].Value;
                 var amount = m.Groups[2].Value;
 
-                var receiver = await _dbContext.Users.FirstOrDefaultAsync(
-                    u => u.DiscordId == userId
+                var receiver = await _dbContext.Users.FirstOrDefaultAsync(u =>
+                    u.DiscordId == userId
                 );
 
                 if (

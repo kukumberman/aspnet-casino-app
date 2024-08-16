@@ -1,7 +1,7 @@
-﻿using Api.Controllers;
+﻿using System.Net.WebSockets;
+using Api.Controllers;
 using Api.Models.Legacy;
 using Microsoft.EntityFrameworkCore;
-using System.Net.WebSockets;
 
 namespace Api.Services
 {

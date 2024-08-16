@@ -1,10 +1,10 @@
-﻿using Api.Models;
+﻿using System.Security.Claims;
+using System.Text.Json;
+using Api.Models;
 using Api.Models.Legacy;
 using Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Claims;
-using System.Text.Json;
 
 namespace Api.Controllers
 {
@@ -162,13 +162,7 @@ namespace Api.Controllers
         [HttpGet("_redeem.php")]
         public IActionResult Redeem([FromQuery] string code)
         {
-            var json = JsonStringify(
-                new
-                {
-                    success = true,
-                    credits = 500
-                }
-            );
+            var json = JsonStringify(new { success = true, credits = 500 });
 
             return Ok(json);
         }
@@ -198,7 +192,8 @@ namespace Api.Controllers
 
         private List<BankItem> GetBankItems()
         {
-            const string ViewFormat = "steam://rungame/730/76561202255233023/+csgo_econ_action_preview {0}";
+            const string ViewFormat =
+                "steam://rungame/730/76561202255233023/+csgo_econ_action_preview {0}";
 
             // Dima:
             // there should be numbers instead of underscore
