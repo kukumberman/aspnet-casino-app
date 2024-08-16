@@ -67,7 +67,7 @@ namespace Api.Controllers
 
                 user = new User
                 {
-                    Id = Guid.NewGuid().ToString(),
+                    Id = Ulid.NewUlid().ToString(),
                     DiscordId = discordId,
                     SteamID64 = null,
                     Name = discordUser.GetDisplayName(),

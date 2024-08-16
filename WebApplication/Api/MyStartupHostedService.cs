@@ -62,7 +62,7 @@ namespace Api
 
             foreach (var user in usersToCreate)
             {
-                user.Id = Guid.NewGuid().ToString();
+                user.Id = Ulid.NewUlid().ToString();
 
                 await _dbContext.Users.AddAsync(user);
             }
