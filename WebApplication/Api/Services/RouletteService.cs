@@ -1,5 +1,6 @@
 ﻿using System.Net.WebSockets;
 using Api.Controllers;
+using Api.Models;
 using Api.Models.Legacy;
 using Api.Utils;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +17,7 @@ namespace Api.Services
         private const int DefaultSpinSeconds = 9;
 
         private DateTime _rollStartedAt;
-        private List<HelloServerMessage.RollObject> _rollHistory = [];
+
         private RouletteRandom _random;
 
         private CasinoDbContext _dbContext;
@@ -79,26 +80,45 @@ namespace Api.Services
                 );
                 var lotto = RouletteRandomUtility.GenerateLotto(serverSeed);
                 _random = new RouletteRandom(serverSeed, lotto);
+
+                var date = DateOnly.FromDateTime(now.Date);
+                var lastRollAtDate = await _dbContext.RouletteRollsAtDate.FirstOrDefaultAsync(x =>
+                    x.Date == date
+                );
+
+                if (lastRollAtDate == null)
+                {
+                    await AddRollAtDate(serverSeed, lotto, date);
+                }
             }
 
             _rollStartedAt = now;
 
             CurrentState = RouletteState.AcceptBets;
             await Task.Delay(TimeSpan.FromSeconds(CountdownSeconds));
-            Spin();
+            var roll = await Spin();
 
             CurrentState = RouletteState.ConfirmBets;
             await BroadcastPreRoll();
             await Task.Delay(TimeSpan.FromSeconds(PreRollSeconds));
 
             CurrentState = RouletteState.Spin;
-            await BroadcastRoll();
+            await BroadcastRoll(roll);
             await Task.Delay(TimeSpan.FromSeconds(SpinSeconds));
         }
 
         public List<HelloServerMessage.RollObject> GetRollHistory(int count)
         {
-            return _rollHistory.TakeLast(count).ToList();
+            var rouletteRolls = _dbContext
+                .RouletteRolls.OrderByDescending(x => x.RoundId)
+                .Take(count)
+                .ToList();
+
+            var rolls = rouletteRolls.Select(MapRoll).ToList();
+
+            rolls.Reverse();
+
+            return rolls;
         }
 
         public int[] PredictRolls(int count)
@@ -120,21 +140,49 @@ namespace Api.Services
             return sums;
         }
 
-        private void Spin()
+        private async Task AddRollAtDate(string serverSeed, string lotto, DateOnly date)
+        {
+            var rollAtDate = new RouletteRollsAtDate
+            {
+                Date = date,
+                ServerSeed = serverSeed,
+                Lottery = lotto,
+            };
+
+            await _dbContext.RouletteRollsAtDate.AddAsync(rollAtDate);
+            await _dbContext.SaveChangesAsync();
+        }
+
+        private async Task<RouletteRollSingle> Spin()
         {
             int rollid = GetCurrentRound();
             int rollNumber = _random.GenerateRoll(rollid);
 
             LastWobble = (float)Random.Shared.NextDouble();
 
-            var roll = new HelloServerMessage.RollObject { roll = rollNumber, rollid = rollid };
+            var rouletteRoll = new RouletteRollSingle
+            {
+                RoundId = rollid,
+                RolledNumber = rollNumber,
+                Time = TimeOnly.FromDateTime(DateTime.UtcNow),
+            };
 
-            _rollHistory.Add(roll);
+            var currentRollsAtDate = await _dbContext
+                .RouletteRollsAtDate.OrderByDescending(x => x.Id)
+                .Include(x => x.Rolls)
+                .FirstAsync();
+
+            currentRollsAtDate.Rolls.Add(rouletteRoll);
+
+            await _dbContext.RouletteRolls.AddAsync(rouletteRoll);
+            await _dbContext.SaveChangesAsync();
+
+            return rouletteRoll;
         }
 
         private int GetCurrentRound()
         {
-            return _rollHistory.Count;
+            return _dbContext.RouletteRolls.Count();
         }
 
         private async Task BroadcastPreRoll()
@@ -155,9 +203,9 @@ namespace Api.Services
             }
         }
 
-        private async Task BroadcastRoll()
+        private async Task BroadcastRoll(RouletteRollSingle rouletteRoll)
         {
-            var lastRoll = _rollHistory[^1];
+            var lastRoll = MapRoll(rouletteRoll);
 
             foreach (var socket in WebSocketController.Connections)
             {
@@ -189,6 +237,15 @@ namespace Api.Services
             };
 
             await WebSocketController.SendJsonObjectAsync(socket, rollResponse);
+        }
+
+        private static HelloServerMessage.RollObject MapRoll(RouletteRollSingle rouletteRoll)
+        {
+            return new HelloServerMessage.RollObject
+            {
+                roll = rouletteRoll.RolledNumber,
+                rollid = rouletteRoll.RoundId,
+            };
         }
     }
 
