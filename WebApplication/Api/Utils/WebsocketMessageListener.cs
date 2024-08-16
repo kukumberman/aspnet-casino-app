@@ -55,8 +55,15 @@ namespace Api.Utils
                 var amount = m.Groups[2].Value;
 
                 var receiver = await _dbContext.Users.FirstOrDefaultAsync(u =>
-                    u.DiscordId == userId
+                    u.SteamID64 != null && u.SteamID64 == userId
                 );
+
+                if (receiver == null)
+                {
+                    receiver = await _dbContext.Users.FirstOrDefaultAsync(u =>
+                        u.DiscordId == userId
+                    );
+                }
 
                 if (
                     receiver == null
