@@ -1,11 +1,14 @@
 using System.Net.WebSockets;
 using Api.Controllers;
 using Api.Models;
+using Api.Repositories;
 using Api.Services;
 using Api.Utils;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.OpenApi.Models;
+using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace Api
 {
@@ -32,9 +35,15 @@ namespace Api
             );
             var tokenService = new TokenService(jwtSigningKey);
 
+            var appPrivateConfig = new AppPrivateConfig();
+            builder.Configuration.Bind("AppPrivateConfig", appPrivateConfig);
+
+            builder.Services.AddSingleton(appPrivateConfig);
             builder.Services.AddSingleton<DiscordService>();
             builder.Services.AddSingleton(tokenService);
             builder.Services.AddSingleton<RouletteService>();
+
+            builder.Services.AddScoped<RoleRepository>();
 
             builder
                 .Services.AddAuthentication(options =>
@@ -51,7 +60,7 @@ namespace Api
             builder.Services.AddControllers();
             // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
             builder.Services.AddEndpointsApiExplorer();
-            builder.Services.AddSwaggerGen();
+            builder.Services.AddSwaggerGen(SetupSwaggerGenOptions);
 
             var app = builder.Build();
 
@@ -73,6 +82,39 @@ namespace Api
             WebSocketController.OnMessage += WebSocketController_OnMessage;
 
             app.Run();
+        }
+
+        private static void SetupSwaggerGenOptions(SwaggerGenOptions options)
+        {
+            options.AddSecurityDefinition(
+                "Bearer",
+                new OpenApiSecurityScheme
+                {
+                    In = ParameterLocation.Header,
+                    Description = "Please enter a valid token",
+                    Name = "Authorization",
+                    Type = SecuritySchemeType.Http,
+                    BearerFormat = "JWT",
+                    Scheme = "Bearer"
+                }
+            );
+
+            options.AddSecurityRequirement(
+                new OpenApiSecurityRequirement
+                {
+                    {
+                        new OpenApiSecurityScheme
+                        {
+                            Reference = new OpenApiReference
+                            {
+                                Type = ReferenceType.SecurityScheme,
+                                Id = "Bearer"
+                            }
+                        },
+                        new string[] { }
+                    }
+                }
+            );
         }
 
         private static void ConfigureStaticFiles(WebApplicationBuilder builder, WebApplication app)

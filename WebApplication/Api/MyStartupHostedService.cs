@@ -1,4 +1,5 @@
 ﻿using Api.Models;
+using Api.Repositories;
 using Api.Utils;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,13 +9,20 @@ namespace Api
     {
         private readonly IWebHostEnvironment _env;
         private readonly IServiceProvider _serviceProvider;
+        private readonly AppPrivateConfig _appPrivateConfig;
 
         private CasinoDbContext _dbContext;
+        private RoleRepository _roleRepository;
 
-        public MyStartupHostedService(IWebHostEnvironment env, IServiceProvider serviceProvider)
+        public MyStartupHostedService(
+            IWebHostEnvironment env,
+            IServiceProvider serviceProvider,
+            AppPrivateConfig appPrivateConfig
+        )
         {
             _env = env;
             _serviceProvider = serviceProvider;
+            _appPrivateConfig = appPrivateConfig;
         }
 
         public async Task StartAsync(CancellationToken cancellationToken)
@@ -26,9 +34,12 @@ namespace Api
 
             using var scope = _serviceProvider.CreateScope();
 
-            _dbContext = scope.ServiceProvider.GetService<CasinoDbContext>()!;
+            _dbContext = scope.ServiceProvider.GetRequiredService<CasinoDbContext>();
+            _roleRepository = scope.ServiceProvider.GetRequiredService<RoleRepository>();
 
+            await AddRoles();
             await AddUsers();
+            await AssignAdminRole();
 
             await _dbContext.SaveChangesAsync();
         }
@@ -36,6 +47,21 @@ namespace Api
         public Task StopAsync(CancellationToken cancellationToken)
         {
             throw new NotImplementedException();
+        }
+
+        private async Task AddRoles()
+        {
+            var roleNames = new string[]
+            {
+                //
+                RoleRepository.User,
+                RoleRepository.Admin,
+            };
+
+            foreach (var roleName in roleNames)
+            {
+                await _roleRepository.AddRole(roleName);
+            }
         }
 
         private async Task AddUsers()
@@ -65,6 +91,28 @@ namespace Api
                 user.Id = Ulid.NewUlid().ToString();
 
                 await _dbContext.Users.AddAsync(user);
+
+                await _roleRepository.AssignDefaultRoleAsync(user);
+            }
+        }
+
+        private async Task AssignAdminRole()
+        {
+            var hashSet = new HashSet<string>(_appPrivateConfig.DiscordUserAdminIds);
+
+            var users = await _dbContext.Users.ToListAsync();
+
+            foreach (var user in users)
+            {
+                if (user.DiscordId == null)
+                {
+                    continue;
+                }
+
+                if (hashSet.Contains(user.DiscordId))
+                {
+                    await _roleRepository.AssignRoleAsync(user, RoleRepository.Admin);
+                }
             }
         }
     }

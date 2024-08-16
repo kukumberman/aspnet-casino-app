@@ -6,8 +6,17 @@ namespace Api
     public sealed class CasinoDbContext : DbContext
     {
         public DbSet<User> Users { get; set; }
+        public DbSet<Role> Roles { get; set; }
+        public DbSet<UserRole> UserRoles { get; set; }
 
         public CasinoDbContext(DbContextOptions<CasinoDbContext> options)
             : base(options) { }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<UserRole>().HasKey(x => new { x.UserId, x.RoleId });
+        }
     }
 }

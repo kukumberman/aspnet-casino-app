@@ -1,10 +1,13 @@
-﻿using Api.Services;
+﻿using Api.Repositories;
+using Api.Services;
 using Api.Utils;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Controllers
 {
+    [Authorize(Roles = RoleRepository.Admin)]
     [ApiController]
     [Route("[controller]")]
     public sealed class AdminController : ControllerBase

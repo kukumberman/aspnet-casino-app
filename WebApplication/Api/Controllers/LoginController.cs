@@ -1,5 +1,6 @@
 ﻿using Api.Models;
 using Api.Models.Legacy;
+using Api.Repositories;
 using Api.Services;
 using Api.Utils;
 using Microsoft.AspNetCore.Mvc;
@@ -16,16 +17,19 @@ namespace Api.Controllers
         private readonly DiscordService _discordService;
         private readonly CasinoDbContext _dbContext;
         private readonly TokenService _tokenService;
+        private readonly RoleRepository _roleRepository;
 
         public LoginController(
             DiscordService discordService,
             CasinoDbContext dbContext,
-            TokenService tokenService
+            TokenService tokenService,
+            RoleRepository roleRepository
         )
         {
             _discordService = discordService;
             _dbContext = dbContext;
             _tokenService = tokenService;
+            _roleRepository = roleRepository;
         }
 
         [HttpGet(DiscordService.CallbackPath)]
@@ -81,12 +85,16 @@ namespace Api.Controllers
                 await _dbContext.Users.AddAsync(user);
 
                 await _dbContext.SaveChangesAsync();
+
+                await _roleRepository.AssignDefaultRoleAsync(user);
             }
 
             var expiresIn = tokenObj.expires_in;
             var duration = TimeSpan.FromSeconds(expiresIn);
 
-            var token = _tokenService.GenerateToken(user.Id, [], duration);
+            var userRoles = await _roleRepository.GetUserRolesAsync(user);
+
+            var token = _tokenService.GenerateToken(user.Id, userRoles, duration);
 
             return SetCookieAndRedirect(token, expiresIn);
         }
