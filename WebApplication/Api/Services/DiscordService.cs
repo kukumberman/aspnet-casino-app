@@ -2,7 +2,6 @@
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.WebUtilities;
-using System.Text.Json.Nodes;
 
 namespace Api.Services
 {
@@ -42,7 +41,7 @@ namespace Api.Services
             return uri.ToString();
         }
 
-        public async Task<(bool, JsonObject?)> ExchangeCodeForAccessToken(string code)
+        public async Task<DiscordAccessToken?> ExchangeCodeForAccessToken(string code)
         {
             return await DiscordApi.ExchangeCodeForAccessToken(
                 _clientId,

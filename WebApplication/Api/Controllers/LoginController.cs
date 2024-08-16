@@ -43,23 +43,26 @@ namespace Api.Controllers
                 return NotFound();
             }
 
-            var (success, tokenObj) = await _discordService.ExchangeCodeForAccessToken(code);
+            var tokenObj = await _discordService.ExchangeCodeForAccessToken(code);
 
-            if (!success)
+            if (tokenObj == null)
             {
-                return BadRequest(tokenObj);
+                return BadRequest();
             }
 
-            var userObj = await DiscordApi.GetUserFromToken(tokenObj);
+            var discordUser = await DiscordApi.GetUserFromToken(tokenObj.access_token);
 
-            var discordId = userObj["id"].ToString();
+            if (discordUser == null)
+            {
+                return Unauthorized();
+            }
+
+            var discordId = discordUser.id;
 
             var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.DiscordId == discordId);
 
             if (user == null)
             {
-                var name = (userObj["global_name"] ?? userObj["username"]).ToString();
-
                 const string defaultAvatarId = "fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb";
 
                 user = new User
@@ -67,7 +70,7 @@ namespace Api.Controllers
                     Id = Guid.NewGuid().ToString(),
                     DiscordId = discordId,
                     SteamID64 = null,
-                    Name = name,
+                    Name = discordUser.GetDisplayName(),
                     Balance = 0,
                     Avatar184 = string.Format("/80/{0}_full.jpg", defaultAvatarId),
                     Avatar32 = string.Format("/80/{0}.jpg", defaultAvatarId),
@@ -80,7 +83,7 @@ namespace Api.Controllers
                 await _dbContext.SaveChangesAsync();
             }
 
-            var expiresIn = tokenObj["expires_in"].GetValue<int>();
+            var expiresIn = tokenObj.expires_in;
             var duration = TimeSpan.FromSeconds(expiresIn);
 
             var token = _tokenService.GenerateToken(user.Id, [], duration);
