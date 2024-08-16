@@ -63,6 +63,19 @@ namespace Api.Controllers
             return Ok(rolls);
         }
 
+        [HttpGet("GenerateRolls")]
+        public IActionResult GenerateRolls(string serverSeed, string lottery, int round, int count)
+        {
+            var random = new RouletteRandom(serverSeed, lottery);
+
+            var rolls = Enumerable
+                .Range(0, count)
+                .Select(n => random.GenerateRoll(round + n))
+                .ToArray();
+
+            return Ok(rolls);
+        }
+
         [HttpGet("PredictRolls")]
         public IActionResult PredictRolls()
         {
