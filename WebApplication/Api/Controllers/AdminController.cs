@@ -83,5 +83,22 @@ namespace Api.Controllers
 
             return Ok(rolls);
         }
+
+        [HttpGet("UpdateUserBalance/{userId}/{amount}")]
+        public async Task<IActionResult> UpdateUserBalance(string userId, int amount)
+        {
+            var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user == null)
+            {
+                return BadRequest();
+            }
+
+            user.Balance = amount;
+
+            await _dbContext.SaveChangesAsync();
+
+            return Ok();
+        }
     }
 }
