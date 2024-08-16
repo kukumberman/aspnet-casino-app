@@ -95,6 +95,12 @@ namespace Api.Utils
                 return;
             }
 
+            if (message.msg.StartsWith("/me"))
+            {
+                await ProfileCommandHandler(user);
+                return;
+            }
+
             var response = new ChatServerMessage
             {
                 msg = message.msg,
@@ -231,6 +237,24 @@ namespace Api.Utils
             var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == _userId);
 
             return user;
+        }
+
+        private async Task ProfileCommandHandler(User user)
+        {
+            var messages = new string[]
+            {
+                $"Id: {user.Id}",
+                $"Name: {user.Name}",
+                $"Balance: {user.Balance}",
+                $"DiscordId: {user.DiscordId}",
+                $"SteamID64: {user.SteamID64 ?? "null"}",
+            };
+
+            foreach (var text in messages)
+            {
+                var alertResponse = new AlertServerMessage { alert = text, balance = user.Balance };
+                await SendJsonObjectAsync(alertResponse);
+            }
         }
     }
 }
