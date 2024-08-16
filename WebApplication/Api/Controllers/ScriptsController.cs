@@ -162,9 +162,31 @@ namespace Api.Controllers
         [HttpGet("_redeem.php")]
         public IActionResult Redeem([FromQuery] string code)
         {
-            var json = JsonStringify(new { success = true, credits = 500 });
+            IActionResult ResponseSuccess(int creditsAmount)
+            {
+                return Ok(JsonStringify(new { success = true, credits = creditsAmount }));
+            }
 
-            return Ok(json);
+            IActionResult ResponseError(string message)
+            {
+                return Ok(JsonStringify(new { success = false, error = message }));
+            }
+
+            // https://www.youtube.com/watch?v=MofoZP5oczw
+            var message1 = "Due to excessive spam the referral system is currently disabled.";
+
+            // https://www.youtube.com/watch?v=xNVoKy-0NhQ
+            var message2 = "You cannot redeem your own referral code.";
+
+            // https://www.youtube.com/watch?v=T9S1kHU82gA&t=29s
+            var message3 = "You have already redeemed a code. Only 1 code allowed per account.";
+
+            if (code == "123")
+            {
+                return ResponseSuccess(500);
+            }
+
+            return ResponseError(message1);
         }
 
         [HttpPost("_collect.php")]
@@ -176,6 +198,7 @@ namespace Api.Controllers
         [HttpPost("_changecode.php")]
         public IActionResult ChangeCode()
         {
+            // https://www.youtube.com/watch?v=0E-RksBn4tc
             return Ok("todo");
         }
 
@@ -192,6 +215,8 @@ namespace Api.Controllers
 
         private List<BankItem> GetBankItems()
         {
+            // https://www.youtube.com/watch?v=vP9wJSjRrnI&t=160
+
             const string ViewFormat =
                 "steam://rungame/730/76561202255233023/+csgo_econ_action_preview {0}";
 

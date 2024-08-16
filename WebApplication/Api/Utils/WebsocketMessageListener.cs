@@ -175,6 +175,12 @@ namespace Api.Utils
 
             // todo: check for current round state and allow bet only when idling
 
+            // https://www.youtube.com/watch?v=KWiPUEDcGGw&t=32
+            var message1 = "Betting for this round is closed.";
+
+            // https://www.youtube.com/watch?v=T9S1kHU82gA&t=29s
+            var message2 = "You've already placed 2/2 bets this roll.";
+
             user.Balance -= message.amount;
 
             await _dbContext.SaveChangesAsync();
