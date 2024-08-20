@@ -120,6 +120,34 @@ namespace Api.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("Api.Models.UserBet", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ColorIndex")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("DateTime")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("RoundId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoundId");
+
+                    b.ToTable("UserBets");
+                });
+
             modelBuilder.Entity("Api.Models.UserRole", b =>
                 {
                     b.Property<string>("UserId")
@@ -144,6 +172,17 @@ namespace Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Roll");
+                });
+
+            modelBuilder.Entity("Api.Models.UserBet", b =>
+                {
+                    b.HasOne("Api.Models.RouletteRollSingle", "Round")
+                        .WithMany()
+                        .HasForeignKey("RoundId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Round");
                 });
 
             modelBuilder.Entity("Api.Models.UserRole", b =>

@@ -78,11 +78,11 @@ namespace Api.Services
 
             var response = new HelloServerMessage
             {
-                count = _rouletteService.GetSecondsToNextRoll(),
+                count = _rouletteService.GetSecondsToNextRoll(out var isBusy),
                 user = user.SteamID64,
                 rank = user.Rank,
                 balance = user.Balance,
-                rolls = _rouletteService.GetRollHistory(10),
+                rolls = _rouletteService.GetRollHistory(10, isBusy),
                 last_wobble = _rouletteService.LastWobble,
                 maxbet = _rouletteService.MaxBet,
                 minbet = _rouletteService.MinBet,

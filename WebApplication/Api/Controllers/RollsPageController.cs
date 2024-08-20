@@ -1,8 +1,11 @@
 ﻿using System.Text;
 using System.Text.RegularExpressions;
 using Api.Models;
+using Api.Services;
+using Api.Utils;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 
 namespace Api.Controllers
 {
@@ -11,18 +14,21 @@ namespace Api.Controllers
         public static string DateFormat = "yyyy-MM-dd";
 
         private static Regex RegexTableHead = new Regex("<thead>(.+?)<\\/thead>");
-        private static Regex RegexTableBody = new Regex("<tbody>(.+?)<\\/tbody>");
+        public static Regex RegexTableBody = new Regex("<tbody>(.*?)<\\/tbody>");
 
-        private readonly IWebHostEnvironment _webHostEnvironment;
+        private readonly PhysicalFileProvider _fileProvider;
         private readonly CasinoDbContext _dbContext;
+        private readonly RouletteService _rouletteService;
 
         public RollsPageController(
-            IWebHostEnvironment webHostEnvironment,
-            CasinoDbContext dbContext
+            PhysicalFileProvider fileProvider,
+            CasinoDbContext dbContext,
+            RouletteService rouletteService
         )
         {
-            _webHostEnvironment = webHostEnvironment;
+            _fileProvider = fileProvider;
             _dbContext = dbContext;
+            _rouletteService = rouletteService;
         }
 
         [HttpGet("/rolls.php")]
@@ -33,12 +39,7 @@ namespace Api.Controllers
                 return Content(htmlString, "text/html");
             }
 
-            // todo: string from config or something
-            var baseUrl = Path.Combine(
-                _webHostEnvironment.WebRootPath,
-                "yuriyklepikov-csgodouble-master",
-                "rolls.php"
-            );
+            var baseUrl = Path.Combine(_fileProvider.Root, "rolls.php");
 
             var htmlString = System.IO.File.ReadAllText(baseUrl);
 
@@ -50,7 +51,14 @@ namespace Api.Controllers
 
                 if (rollAtDate != null)
                 {
-                    return Html(StringifySecondTable(htmlString, rollAtDate.Rolls));
+                    var includeLast = _rouletteService.IsBusy();
+
+                    var rollsCount = rollAtDate.Rolls.Count;
+                    var index = 0;
+                    var count = includeLast ? rollsCount : rollsCount - 1;
+                    var rollsToRender = rollAtDate.Rolls.GetRange(index, count);
+
+                    return Html(StringifySecondTable(htmlString, rollsToRender));
                 }
             }
 
@@ -275,17 +283,37 @@ namespace Api.Controllers
 
         public static string GetBallClassName(int roll)
         {
-            if (roll == 0)
+            if (roll == RouletteUtility.Green)
             {
                 return "ball-0";
             }
 
-            if (roll >= 1 && roll <= 7)
+            if (roll >= RouletteUtility.RedLower && roll <= RouletteUtility.RedUpper)
             {
                 return "ball-1";
             }
 
-            if (roll >= 8 && roll <= 14)
+            if (roll >= RouletteUtility.BlackLower && roll <= RouletteUtility.BlackUpper)
+            {
+                return "ball-8";
+            }
+
+            return string.Empty;
+        }
+
+        public static string GetBallClassNameFromColorIndex(int index)
+        {
+            if (index == RouletteUtility.Green)
+            {
+                return "ball-0";
+            }
+
+            if (index == RouletteUtility.RedIndex)
+            {
+                return "ball-1";
+            }
+
+            if (index == RouletteUtility.BlackIndex)
             {
                 return "ball-8";
             }

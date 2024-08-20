@@ -9,14 +9,12 @@ namespace Api.Services
 {
     public sealed class RouletteService
     {
-        private const int GreenIndex = 0;
-        private const int RedIndex = 1;
-        private const int BlackIndex = 2;
-
-        private const int DefaultCountdownSeconds = 5;
+        private const int DefaultCountdownSeconds = 10;
         private const int DefaultSpinSeconds = 9;
 
         private DateTime _rollStartedAt;
+        private int _currentRoundId;
+        private Dictionary<string, UserCached> _cachedUsers = new();
 
         private RouletteRandom _random;
 
@@ -48,8 +46,15 @@ namespace Api.Services
             LastWobble = 0.5f;
         }
 
-        public int GetSecondsToNextRoll()
+        public bool IsBusy()
         {
+            GetSecondsToNextRoll(out var isBusy);
+            return isBusy;
+        }
+
+        public int GetSecondsToNextRoll(out bool isBusy)
+        {
+            isBusy = false;
             var now = DateTime.UtcNow;
 
             var next = _rollStartedAt.AddSeconds(CountdownSeconds);
@@ -58,6 +63,7 @@ namespace Api.Services
             {
                 var offset = CountdownSeconds + PreRollSeconds + SpinSeconds + CountdownSeconds;
                 next = _rollStartedAt.AddSeconds(offset);
+                isBusy = true;
             }
 
             var elapsed = next - now;
@@ -95,22 +101,27 @@ namespace Api.Services
             _rollStartedAt = now;
 
             CurrentState = RouletteState.AcceptBets;
+            _currentRoundId = _dbContext.RouletteRolls.Count();
+
+            var roll = Spin();
+            await AddRollToHistory(roll);
             await Task.Delay(TimeSpan.FromSeconds(CountdownSeconds));
-            var roll = await Spin();
 
             CurrentState = RouletteState.ConfirmBets;
             await BroadcastPreRoll();
             await Task.Delay(TimeSpan.FromSeconds(PreRollSeconds));
 
+            await ModifyBalance();
             CurrentState = RouletteState.Spin;
             await BroadcastRoll(roll);
             await Task.Delay(TimeSpan.FromSeconds(SpinSeconds));
         }
 
-        public List<HelloServerMessage.RollObject> GetRollHistory(int count)
+        public List<HelloServerMessage.RollObject> GetRollHistory(int count, bool includeLast)
         {
             var rouletteRolls = _dbContext
                 .RouletteRolls.OrderByDescending(x => x.RoundId)
+                .Skip(includeLast ? 0 : 1)
                 .Take(count)
                 .ToList();
 
@@ -131,13 +142,34 @@ namespace Api.Services
                 .ToArray();
         }
 
-        public int[] GetSums()
+        public async Task<int[]> GetSumsOfCurrentRound()
+        {
+            var bets = await GetBetsInCurrentRound();
+
+            return GetSums(bets);
+        }
+
+        public int[] GetSums(List<UserBet> bets)
         {
             int[] sums = new int[3];
-            sums[RedIndex] = 200;
-            sums[GreenIndex] = 100;
-            sums[BlackIndex] = 300;
+
+            for (int i = 0; i < bets.Count; i++)
+            {
+                var bet = bets[i];
+                sums[bet.ColorIndex] += bet.Amount;
+            }
+
             return sums;
+        }
+
+        private async Task<List<UserBet>> GetBetsInCurrentRound()
+        {
+            var bets = await _dbContext
+                .UserBets.Where(x => x.RoundId == _currentRoundId)
+                .Include(x => x.Round)
+                .ToListAsync();
+
+            return bets;
         }
 
         private async Task AddRollAtDate(string serverSeed, string lotto, DateOnly date)
@@ -153,7 +185,7 @@ namespace Api.Services
             await _dbContext.SaveChangesAsync();
         }
 
-        private async Task<RouletteRollSingle> Spin()
+        private RouletteRollSingle Spin()
         {
             int rollid = GetCurrentRound();
             int rollNumber = _random.GenerateRoll(rollid);
@@ -167,6 +199,11 @@ namespace Api.Services
                 Time = TimeOnly.FromDateTime(DateTime.UtcNow),
             };
 
+            return rouletteRoll;
+        }
+
+        private async Task AddRollToHistory(RouletteRollSingle rouletteRoll)
+        {
             var currentRollsAtDate = await _dbContext
                 .RouletteRollsAtDate.OrderByDescending(x => x.Id)
                 .Include(x => x.Rolls)
@@ -176,23 +213,83 @@ namespace Api.Services
 
             await _dbContext.RouletteRolls.AddAsync(rouletteRoll);
             await _dbContext.SaveChangesAsync();
-
-            return rouletteRoll;
         }
 
-        private int GetCurrentRound()
+        private async Task ModifyBalance()
         {
-            return _dbContext.RouletteRolls.Count();
+            _cachedUsers.Clear();
+
+            var allBets = await GetBetsInCurrentRound();
+
+            var betsByUser = new Dictionary<string, List<UserBet>>();
+
+            for (int i = 0; i < allBets.Count; i++)
+            {
+                var bet = allBets[i];
+
+                if (!betsByUser.ContainsKey(bet.UserId))
+                {
+                    betsByUser[bet.UserId] = new List<UserBet>();
+                }
+
+                var list = betsByUser[bet.UserId];
+
+                list.Add(bet);
+            }
+
+            foreach (var kvp in betsByUser)
+            {
+                var userId = kvp.Key;
+                var bets = kvp.Value;
+
+                var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
+
+                if (user == null)
+                {
+                    continue;
+                }
+
+                var winnerBets = bets.Where(RouletteUtility.IsWinnerBet).ToList();
+
+                var wonAmountOfBalance = 0;
+
+                for (int i = 0; i < winnerBets.Count; i++)
+                {
+                    wonAmountOfBalance += RouletteUtility.GetBetProfit(winnerBets[i], true);
+                }
+
+                if (wonAmountOfBalance > 0)
+                {
+                    user.Balance += wonAmountOfBalance;
+                    await _dbContext.SaveChangesAsync();
+                }
+
+                _cachedUsers.Add(
+                    userId,
+                    new UserCached
+                    {
+                        UserId = userId,
+                        Balance = user.Balance,
+                        WonInLastRound = wonAmountOfBalance,
+                    }
+                );
+            }
+        }
+
+        public int GetCurrentRound()
+        {
+            return _currentRoundId;
         }
 
         private async Task BroadcastPreRoll()
         {
-            // todo
+            var bets = await GetBetsInCurrentRound();
+
             var response = new PreRollServerMessage
             {
-                totalbets = 100,
+                totalbets = bets.Count,
                 inprog = 0,
-                sums = GetSums(),
+                sums = GetSums(bets),
             };
 
             var json = WebSocketController.SerializeJson(response);
@@ -215,26 +312,36 @@ namespace Api.Services
 
         private async Task SendRoll(WebSocket socket, HelloServerMessage.RollObject roll)
         {
-            var userId = WebSocketController.GetUserId(socket);
-
-            var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
-
-            if (user == null)
-            {
-                return;
-            }
-
             var rollResponse = new RollServerMessage
             {
                 rollid = roll.rollid,
                 roll = roll.roll,
                 wobble = LastWobble,
                 nets = [], // todo
-                won = 100, // todo
-                balance = user.Balance,
+                won = 0,
+                balance = 0,
                 count = CountdownSeconds,
                 wait = SpinSeconds,
             };
+
+            var userId = WebSocketController.GetUserId(socket);
+
+            if (_cachedUsers.TryGetValue(userId, out var cachedUser))
+            {
+                rollResponse.won = cachedUser.WonInLastRound;
+                rollResponse.balance = cachedUser.Balance;
+            }
+            else
+            {
+                var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
+
+                if (user == null)
+                {
+                    return;
+                }
+
+                rollResponse.balance = user.Balance;
+            }
 
             await WebSocketController.SendJsonObjectAsync(socket, rollResponse);
         }
@@ -246,6 +353,13 @@ namespace Api.Services
                 roll = rouletteRoll.RolledNumber,
                 rollid = rouletteRoll.RoundId,
             };
+        }
+
+        private class UserCached
+        {
+            public string UserId;
+            public int Balance;
+            public int WonInLastRound;
         }
     }
 

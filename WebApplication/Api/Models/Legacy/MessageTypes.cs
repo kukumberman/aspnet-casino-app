@@ -28,17 +28,6 @@
         public int lower { get; set; }
         public int upper { get; set; }
         public int round { get; set; }
-
-        public bool IsRed() => lower == 1 && upper == 7;
-
-        public bool IsGreen() => lower == 0 && upper == 0;
-
-        public bool IsBlack() => lower == 8 && upper == 14;
-
-        public bool IsWinner(int number)
-        {
-            return lower <= number && number <= upper;
-        }
     }
 
     public sealed class BalanceClientMessage

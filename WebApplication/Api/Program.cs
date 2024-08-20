@@ -1,5 +1,6 @@
 using System.Net.WebSockets;
 using Api.Controllers;
+using Api.Middleware;
 using Api.Models;
 using Api.Repositories;
 using Api.Services;
@@ -42,6 +43,7 @@ namespace Api
             builder.Services.AddSingleton<DiscordService>();
             builder.Services.AddSingleton(tokenService);
             builder.Services.AddSingleton<RouletteService>();
+            builder.Services.AddTransient<UserCustomMiddleware>();
 
             builder.Services.AddScoped<RoleRepository>();
 
@@ -61,6 +63,12 @@ namespace Api
             // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen(SetupSwaggerGenOptions);
+
+            var baseUrl = Path.Combine(
+                builder.Environment.WebRootPath,
+                "yuriyklepikov-csgodouble-master"
+            );
+            builder.Services.AddSingleton(new PhysicalFileProvider(baseUrl));
 
             var app = builder.Build();
 
@@ -119,11 +127,7 @@ namespace Api
 
         private static void ConfigureStaticFiles(WebApplicationBuilder builder, WebApplication app)
         {
-            var baseUrl = Path.Combine(
-                builder.Environment.WebRootPath,
-                "yuriyklepikov-csgodouble-master"
-            );
-            var fileProvider = new PhysicalFileProvider(baseUrl);
+            var fileProvider = app.Services.GetRequiredService<PhysicalFileProvider>();
 
             app.UseLoginMiddleware();
 

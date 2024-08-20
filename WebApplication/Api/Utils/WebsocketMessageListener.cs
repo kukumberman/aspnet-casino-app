@@ -138,7 +138,9 @@ namespace Api.Utils
                 return;
             }
 
-            if (!message.IsRed() && !message.IsGreen() && !message.IsBlack())
+            var colorIndex = RouletteUtility.GetColorIndex(message.lower, message.upper);
+
+            if (colorIndex == RouletteUtility.InvalidIndex)
             {
                 var response = new ErrorServerMessage { error = "Bet malformed", enable = true, };
 
@@ -173,13 +175,52 @@ namespace Api.Utils
                 return;
             }
 
-            // todo: check for current round state and allow bet only when idling
-
             // https://www.youtube.com/watch?v=KWiPUEDcGGw&t=32
             var message1 = "Betting for this round is closed.";
 
             // https://www.youtube.com/watch?v=T9S1kHU82gA&t=29s
-            var message2 = "You've already placed 2/2 bets this roll.";
+            var message2 = "You've already placed {0}/{0} bets this roll.";
+
+            // todo: check "message.round" instead and place for next round if possible
+            if (_rouletteService.CurrentState != RouletteState.AcceptBets)
+            {
+                var response = new ErrorServerMessage { error = message1, enable = true, };
+
+                await SendJsonObjectAsync(response);
+
+                return;
+            }
+
+            var currentRound = _rouletteService.GetCurrentRound();
+
+            var countOfUserBetsInCurrentRound = await _dbContext.UserBets.CountAsync(x =>
+                x.UserId == user.Id && x.RoundId == currentRound
+            );
+
+            if (countOfUserBetsInCurrentRound == _rouletteService.MaxBetsPerRoll)
+            {
+                var response = new ErrorServerMessage
+                {
+                    error = string.Format(message2, _rouletteService.MaxBetsPerRoll),
+                    enable = false,
+                };
+
+                await SendJsonObjectAsync(response);
+
+                return;
+            }
+
+            var userBet = new UserBet
+            {
+                Id = _dbContext.UserBets.Count(),
+                UserId = user.Id,
+                RoundId = currentRound,
+                DateTime = DateTime.UtcNow,
+                Amount = message.amount,
+                ColorIndex = colorIndex,
+            };
+
+            await _dbContext.UserBets.AddAsync(userBet);
 
             user.Balance -= message.amount;
 
@@ -193,10 +234,10 @@ namespace Api.Utils
                     lower = message.lower,
                     upper = message.upper,
                     amount = message.amount,
-                    betid = 0, // todo
+                    betid = userBet.Id,
                 },
-                mybr = 1, // todo
-                br = 3, // todo
+                mybr = countOfUserBetsInCurrentRound + 1,
+                br = _rouletteService.MaxBetsPerRoll,
                 exec = 100, // todo
             };
             await SendJsonObjectAsync(betConfirmResponse);
@@ -212,7 +253,7 @@ namespace Api.Utils
                     icon = user.Avatar32,
                     name = user.Name,
                 },
-                sums = _rouletteService.GetSums(),
+                sums = await _rouletteService.GetSumsOfCurrentRound(),
             };
 
             var betJson = WebSocketController.SerializeJson(betResponse);

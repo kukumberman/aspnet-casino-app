@@ -10,6 +10,7 @@ namespace Api
         public DbSet<UserRole> UserRoles { get; set; }
         public DbSet<RouletteRollsAtDate> RouletteRollsAtDate { get; set; }
         public DbSet<RouletteRollSingle> RouletteRolls { get; set; }
+        public DbSet<UserBet> UserBets { get; set; }
 
         public CasinoDbContext(DbContextOptions<CasinoDbContext> options)
             : base(options) { }
