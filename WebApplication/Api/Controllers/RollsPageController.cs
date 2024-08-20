@@ -223,7 +223,9 @@ namespace Api.Controllers
 
             // first row
             var firstRowSize = Math.Min(PageSize - (startRound % PageSize), PageSize);
-            sb.Append(CreateRow(rolls, skip, 0, 0, firstRowSize));
+            firstRowSize = Math.Min(firstRowSize, rolls.Count);
+            var firstRowSkipEnd = PageSize - firstRowSize;
+            sb.Append(CreateRow(rolls, skip, firstRowSkipEnd, 0, firstRowSize));
 
             // middle rows
             if (rowCount >= 3)
