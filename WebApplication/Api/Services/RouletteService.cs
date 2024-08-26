@@ -9,6 +9,15 @@ namespace Api.Services
 {
     public sealed class RouletteService
     {
+        private static readonly RollServerMessage.NetObject[] NetObjects =
+        [
+            new() { lower = RouletteUtility.Green, upper = RouletteUtility.Green },
+            new() { lower = RouletteUtility.RedLower, upper = RouletteUtility.RedUpper },
+            new() { lower = RouletteUtility.BlackLower, upper = RouletteUtility.BlackUpper },
+        ];
+
+        private static readonly List<UserBet>[] BetsByColor = [new(), new(), new()];
+
         private const int DefaultCountdownSeconds = 10;
         private const int DefaultSpinSeconds = 9;
 
@@ -304,6 +313,40 @@ namespace Api.Services
         {
             var lastRoll = MapRoll(rouletteRoll);
 
+            var winnerColorIndex = RouletteUtility.RollNumberToColorIndex(
+                rouletteRoll.RolledNumber
+            );
+
+            var allBets = await GetBetsInCurrentRound();
+
+            foreach (var bet in allBets)
+            {
+                var list = BetsByColor[bet.ColorIndex];
+                list.Add(bet);
+            }
+
+            foreach (var net in NetObjects)
+            {
+                var colorIndex = RouletteUtility.GetColorIndex(net.lower, net.upper);
+
+                var bets = BetsByColor[colorIndex];
+
+                if (winnerColorIndex == colorIndex)
+                {
+                    net.swon = bets.Select(x => RouletteUtility.GetBetProfit(x, true)).Sum();
+                }
+                else
+                {
+                    net.swon = 0;
+                }
+
+                net.samount = RouletteUtility.GetTotalCoinsBet(bets);
+            }
+
+            BetsByColor[RouletteUtility.GreenIndex].Clear();
+            BetsByColor[RouletteUtility.RedIndex].Clear();
+            BetsByColor[RouletteUtility.BlackIndex].Clear();
+
             foreach (var socket in WebSocketController.Connections)
             {
                 await SendRoll(socket, lastRoll);
@@ -317,7 +360,7 @@ namespace Api.Services
                 rollid = roll.rollid,
                 roll = roll.roll,
                 wobble = LastWobble,
-                nets = [], // todo
+                nets = NetObjects,
                 won = 0,
                 balance = 0,
                 count = CountdownSeconds,
@@ -335,12 +378,10 @@ namespace Api.Services
             {
                 var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
 
-                if (user == null)
+                if (user != null)
                 {
-                    return;
+                    rollResponse.balance = user.Balance;
                 }
-
-                rollResponse.balance = user.Balance;
             }
 
             await WebSocketController.SendJsonObjectAsync(socket, rollResponse);
