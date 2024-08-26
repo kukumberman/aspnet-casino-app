@@ -53,6 +53,13 @@ namespace Api.Controllers
                 {
                     var includeLast = _rouletteService.IsBusy();
 
+                    var dateToday = DateOnly.FromDateTime(DateTime.UtcNow);
+
+                    if (rollAtDate.Date != dateToday)
+                    {
+                        includeLast = true;
+                    }
+
                     var rollsCount = rollAtDate.Rolls.Count;
                     var index = 0;
                     var count = includeLast ? rollsCount : rollsCount - 1;
