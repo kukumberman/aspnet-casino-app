@@ -1,5 +1,4 @@
-﻿using System.Runtime;
-using Api.Models;
+﻿using Api.Models;
 
 namespace Api.Utils
 {
@@ -101,6 +100,48 @@ namespace Api.Utils
             }
 
             return InvalidIndex;
+        }
+
+        public static int GetTotalBets(IList<UserBet> bets)
+        {
+            return bets.Count;
+        }
+
+        public static int GetTotalCoinsBet(IList<UserBet> bets)
+        {
+            var sum = 0;
+
+            for (int i = 0; i < bets.Count; i++)
+            {
+                sum += bets[i].Amount;
+            }
+
+            return sum;
+        }
+
+        public static int GetBiggestBet(IList<UserBet> bets)
+        {
+            if (bets.Count == 0)
+            {
+                return 0;
+            }
+
+            var bet = bets.OrderByDescending(x => x.Amount).First();
+
+            return bet.Amount;
+        }
+
+        public static int GetBiggestWin(IList<UserBet> bets)
+        {
+            if (bets.Count == 0)
+            {
+                return 0;
+            }
+
+            return bets.Where(IsWinnerBet)
+                .Select(x => GetBetProfit(x, true))
+                .OrderByDescending(x => x)
+                .First();
         }
     }
 }

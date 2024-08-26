@@ -1,10 +1,8 @@
-﻿using System.Security.Claims;
-using System.Text;
+﻿using System.Text;
 using Api.Middleware;
 using Api.Models;
-using Api.Services;
 using Api.Utils;
-using Microsoft.AspNetCore.Authorization;
+using HtmlAgilityPack;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
@@ -14,6 +12,8 @@ namespace Api.Controllers
     public sealed class BetsPageController : ControllerBase
     {
         public static string DateTimeFormat = "yyyy-MM-dd HH:mm:ss";
+
+        private static int[] Numbers = new int[4];
 
         private readonly PhysicalFileProvider _fileProvider;
         private readonly CasinoDbContext _dbContext;
@@ -42,6 +42,9 @@ namespace Api.Controllers
 
             var htmlString = System.IO.File.ReadAllText(baseUrl);
 
+            var doc = new HtmlDocument();
+            doc.LoadHtml(htmlString);
+
             IList<UserBet> bets = [];
 
             var user = await _userMiddleware.GetUserFromCookie(Request);
@@ -52,6 +55,24 @@ namespace Api.Controllers
                     .UserBets.Where(x => x.UserId == user.Id)
                     .Include(x => x.Round)
                     .ToListAsync();
+
+                // https://www.youtube.com/watch?v=GBWjO9APQ4M
+
+                Numbers[0] = RouletteUtility.GetTotalBets(bets);
+                Numbers[1] = RouletteUtility.GetTotalCoinsBet(bets);
+                Numbers[2] = RouletteUtility.GetBiggestBet(bets);
+                Numbers[3] = RouletteUtility.GetBiggestWin(bets);
+
+                var table = doc.DocumentNode.SelectSingleNode("//table");
+
+                for (int i = 0; i < Numbers.Length; i++)
+                {
+                    var rowNode = table.ChildNodes[i];
+                    var textNode = rowNode.ChildNodes[1].ChildNodes[0];
+                    textNode.InnerHtml = Numbers[i].ToString();
+                }
+
+                htmlString = doc.DocumentNode.InnerHtml;
             }
 
             return Html(StringifyTable(htmlString, bets));
