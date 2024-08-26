@@ -1,6 +1,7 @@
 ﻿using System.Text;
 using Api.Middleware;
 using Api.Models;
+using Api.Services;
 using Api.Utils;
 using HtmlAgilityPack;
 using Microsoft.AspNetCore.Mvc;
@@ -18,16 +19,19 @@ namespace Api.Controllers
         private readonly PhysicalFileProvider _fileProvider;
         private readonly CasinoDbContext _dbContext;
         private readonly UserCustomMiddleware _userMiddleware;
+        private readonly RouletteService _rouletteService;
 
         public BetsPageController(
             PhysicalFileProvider fileProvider,
             CasinoDbContext dbContext,
-            UserCustomMiddleware userMiddleware
+            UserCustomMiddleware userMiddleware,
+            RouletteService rouletteService
         )
         {
             _fileProvider = fileProvider;
             _dbContext = dbContext;
             _userMiddleware = userMiddleware;
+            _rouletteService = rouletteService;
         }
 
         [HttpGet("/bets.php")]
@@ -55,6 +59,13 @@ namespace Api.Controllers
                     .UserBets.Where(x => x.UserId == user.Id)
                     .Include(x => x.Round)
                     .ToListAsync();
+
+                if (!_rouletteService.IsBusy())
+                {
+                    var roundId = _rouletteService.GetCurrentRound();
+
+                    bets = bets.Where(x => x.RoundId != roundId).ToArray();
+                }
 
                 // https://www.youtube.com/watch?v=GBWjO9APQ4M
 
