@@ -39,5 +39,50 @@ namespace Api.Utils
                 Round = new RouletteRollSingle { RoundId = RoundId, RolledNumber = rolledNumber }
             };
         }
+
+        public static List<BalanceTransfer> GetUserTransfers()
+        {
+            var id = 0;
+
+            return new List<BalanceTransfer>
+            {
+                new BalanceTransfer
+                {
+                    Id = id++,
+                    Sender = "#promo",
+                    Receiver = "YOU",
+                    Amount = 500,
+                    Note = "TEST_500",
+                    DateTime = DateTime.Now,
+                },
+                new BalanceTransfer
+                {
+                    Id = id++,
+                    Sender = "#aff",
+                    Receiver = "YOU",
+                    Amount = 7,
+                    Note = "",
+                    DateTime = DateTime.Now,
+                },
+                new BalanceTransfer
+                {
+                    Id = id++,
+                    Sender = "YOU",
+                    Receiver = "123",
+                    Amount = 111,
+                    Note = "",
+                    DateTime = DateTime.Now,
+                },
+                new BalanceTransfer
+                {
+                    Id = id++,
+                    Sender = "123",
+                    Receiver = "YOU",
+                    Amount = 222,
+                    Note = "",
+                    DateTime = DateTime.Now,
+                },
+            };
+        }
     }
 }

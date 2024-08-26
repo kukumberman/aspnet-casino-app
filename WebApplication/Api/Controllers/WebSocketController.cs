@@ -18,6 +18,7 @@ namespace Api.Controllers
 
         public static readonly List<WebSocket> Connections = new();
         private static readonly Dictionary<WebSocket, string> ConnectionToUserId = new();
+        private static readonly Dictionary<string, WebSocket> UserIdToConnection = new();
 
         private readonly IServiceProvider _serviceProvider;
         private readonly TokenService _tokenService;
@@ -79,6 +80,7 @@ namespace Api.Controllers
 
             Connections.Add(webSocket);
             ConnectionToUserId.Add(webSocket, userId);
+            UserIdToConnection.Add(userId, webSocket);
             OnConnectionOpen?.Invoke(webSocket);
 
             while (true)
@@ -89,6 +91,7 @@ namespace Api.Controllers
                 {
                     Connections.Remove(webSocket);
                     ConnectionToUserId.Remove(webSocket);
+                    UserIdToConnection.Remove(userId);
                     OnConnectionClosed?.Invoke(webSocket);
 
                     break;
@@ -154,6 +157,16 @@ namespace Api.Controllers
         public static string GetUserId(WebSocket socket)
         {
             return ConnectionToUserId[socket];
+        }
+
+        public static WebSocket? GetSocketByUserId(string userId)
+        {
+            if (UserIdToConnection.TryGetValue(userId, out WebSocket? socket))
+            {
+                return socket;
+            }
+
+            return null;
         }
     }
 }

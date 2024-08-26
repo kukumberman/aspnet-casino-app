@@ -1,5 +1,4 @@
 ﻿using System.Net.WebSockets;
-using System.Text.RegularExpressions;
 using Api.Controllers;
 using Api.Models;
 using Api.Models.Legacy;
@@ -10,14 +9,13 @@ namespace Api.Utils
 {
     public sealed class WebsocketMessageListener
     {
-        private static Regex RegexSend = new Regex("^\\/send ([0-9]+) (-*[0-9]+)");
-
         private readonly WebSocket _socket;
         private readonly string _userId;
         private readonly IServiceProvider _serviceProvider;
 
         private readonly RouletteService _rouletteService;
         private CasinoDbContext _dbContext;
+        private BalanceTransferService _balanceTransferService;
 
         public WebsocketMessageListener(
             WebSocket socket,
@@ -40,6 +38,8 @@ namespace Api.Utils
 
             using var scope = _serviceProvider.CreateScope();
             _dbContext = scope.ServiceProvider.GetRequiredService<CasinoDbContext>();
+            _balanceTransferService =
+                scope.ServiceProvider.GetRequiredService<BalanceTransferService>();
 
             var user = await GetUser();
 
@@ -48,13 +48,12 @@ namespace Api.Utils
                 return;
             }
 
-            var matches = RegexSend.Matches(message.msg);
+            var args = message.msg.Split(" ");
 
-            if (matches.Count == 1)
+            if (args[0] == "/send" && args.Length == 3)
             {
-                var m = matches[0];
-                var userId = m.Groups[1].Value;
-                var amount = m.Groups[2].Value;
+                var userId = args[1];
+                var amount = args[2];
 
                 var receiver = await _dbContext.Users.FirstOrDefaultAsync(u =>
                     u.SteamID64 != null && u.SteamID64 == userId
@@ -65,6 +64,11 @@ namespace Api.Utils
                     receiver = await _dbContext.Users.FirstOrDefaultAsync(u =>
                         u.DiscordId == userId
                     );
+                }
+
+                if (receiver == null)
+                {
+                    receiver = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
                 }
 
                 if (
@@ -83,10 +87,7 @@ namespace Api.Utils
                     return;
                 }
 
-                receiver.Balance += amountAsNumber;
-                user.Balance -= amountAsNumber;
-
-                await _dbContext.SaveChangesAsync();
+                await _balanceTransferService.ImmediatelyTransfer(user, receiver, amountAsNumber);
 
                 var alertResponse = new AlertServerMessage
                 {
@@ -94,10 +95,25 @@ namespace Api.Utils
                     balance = user.Balance,
                 };
                 await SendJsonObjectAsync(alertResponse);
+
+                var receiverSocket = WebSocketController.GetSocketByUserId(userId);
+                if (receiverSocket != null)
+                {
+                    var alertResponseForReceiver = new AlertServerMessage
+                    {
+                        alert = $"You successfully received {amountAsNumber} from user {user.Id}",
+                        balance = receiver.Balance,
+                    };
+                    await WebSocketController.SendJsonObjectAsync(
+                        receiverSocket,
+                        alertResponseForReceiver
+                    );
+                }
+
                 return;
             }
 
-            if (message.msg.StartsWith("/me"))
+            if (args[0] == "/me")
             {
                 await ProfileCommandHandler(user);
                 return;

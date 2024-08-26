@@ -17,18 +17,21 @@ namespace Api.Controllers
         private readonly CasinoDbContext _dbContext;
         private readonly TokenService _tokenService;
         private readonly UserCustomMiddleware _userMiddleware;
+        private readonly PromocodeService _promocodeService;
 
         public ScriptsController(
             StaticItemStorage staticItemStorage,
             CasinoDbContext dbContext,
             TokenService tokenService,
-            UserCustomMiddleware userMiddleware
+            UserCustomMiddleware userMiddleware,
+            PromocodeService promocodeService
         )
         {
             _staticItemStorage = staticItemStorage;
             _dbContext = dbContext;
             _tokenService = tokenService;
             _userMiddleware = userMiddleware;
+            _promocodeService = promocodeService;
         }
 
         [HttpGet("getToken.php")]
@@ -164,7 +167,7 @@ namespace Api.Controllers
         }
 
         [HttpGet("_redeem.php")]
-        public IActionResult Redeem([FromQuery] string code)
+        public async Task<IActionResult> Redeem([FromQuery] string? code)
         {
             IActionResult ResponseSuccess(int creditsAmount)
             {
@@ -185,12 +188,38 @@ namespace Api.Controllers
             // https://www.youtube.com/watch?v=T9S1kHU82gA&t=29s
             var message3 = "You have already redeemed a code. Only 1 code allowed per account.";
 
-            if (code == "123")
+            var user = await _userMiddleware.GetUserFromCookie(Request);
+
+            if (user == null)
             {
-                return ResponseSuccess(500);
+                return ResponseError("Unauthorized");
             }
 
-            return ResponseError(message1);
+            if (code == null)
+            {
+                code = string.Empty;
+            }
+
+            var promocode = await _promocodeService.GetPromocode(code);
+
+            if (promocode == null)
+            {
+                return ResponseError("Invalid code");
+            }
+
+            if (promocode.UserId == user.Id)
+            {
+                return ResponseError(message2);
+            }
+
+            if (await _promocodeService.IsCodeAlreadyRedeemedByUser(user))
+            {
+                return ResponseError(message3);
+            }
+
+            await _promocodeService.ImmediatelyRedeemCodeByUser(user, promocode);
+
+            return ResponseSuccess(promocode.Amount);
         }
 
         [HttpPost("_collect.php")]
@@ -211,42 +240,28 @@ namespace Api.Controllers
                 return Unauthorized();
             }
 
-            if (code.Length < 8)
+            if (!_promocodeService.Prevalidate(code))
             {
-                return BadRequest("bad length");
+                return BadRequest("code validation failed, try different one");
             }
 
-            var existingPromocode = await _dbContext.UserPromocodes.FirstOrDefaultAsync(x =>
-                x.TextValue == code
-            );
+            var existingPromocode = await _promocodeService.GetPromocode(code);
 
             if (existingPromocode != null)
             {
                 return BadRequest("code exists, try different one");
             }
 
-            var userPromocode = await _dbContext.UserPromocodes.FirstOrDefaultAsync(x =>
-                x.UserId == user.Id
-            );
+            var userPromocode = await _promocodeService.GetPromocodeOfUser(user);
 
             if (userPromocode != null)
             {
-                userPromocode.TextValue = code;
+                await _promocodeService.UpdateExistingCode(userPromocode, code);
             }
             else
             {
-                userPromocode = new UserPromocode
-                {
-                    Id = Ulid.NewUlid().ToString(),
-                    TextValue = code,
-                    UserId = user.Id,
-                    Amount = 500,
-                };
-
-                await _dbContext.UserPromocodes.AddAsync(userPromocode);
+                userPromocode = await _promocodeService.AddPromocode(user, code, 500);
             }
-
-            await _dbContext.SaveChangesAsync();
 
             return Ok(userPromocode.TextValue);
         }

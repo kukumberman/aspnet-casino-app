@@ -44,6 +44,8 @@ namespace Api
             builder.Services.AddSingleton(tokenService);
             builder.Services.AddSingleton<RouletteService>();
             builder.Services.AddTransient<UserCustomMiddleware>();
+            builder.Services.AddTransient<BalanceTransferService>();
+            builder.Services.AddTransient<PromocodeService>();
 
             builder.Services.AddScoped<RoleRepository>();
 
