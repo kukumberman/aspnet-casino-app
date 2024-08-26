@@ -232,7 +232,7 @@ namespace Api.Controllers
             // first row
             var firstRowSize = Math.Min(PageSize - (startRound % PageSize), PageSize);
             firstRowSize = Math.Min(firstRowSize, rolls.Count);
-            var firstRowSkipEnd = PageSize - firstRowSize;
+            var firstRowSkipEnd = PageSize - firstRowSize - skip;
             sb.Append(CreateRow(rolls, skip, firstRowSkipEnd, 0, firstRowSize));
 
             // middle rows
