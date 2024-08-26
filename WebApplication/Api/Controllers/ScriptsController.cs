@@ -1,5 +1,6 @@
 ﻿using System.Security.Claims;
 using System.Text.Json;
+using Api.Middleware;
 using Api.Models;
 using Api.Models.Legacy;
 using Api.Services;
@@ -15,16 +16,19 @@ namespace Api.Controllers
         private readonly StaticItemStorage _staticItemStorage;
         private readonly CasinoDbContext _dbContext;
         private readonly TokenService _tokenService;
+        private readonly UserCustomMiddleware _userMiddleware;
 
         public ScriptsController(
             StaticItemStorage staticItemStorage,
             CasinoDbContext dbContext,
-            TokenService tokenService
+            TokenService tokenService,
+            UserCustomMiddleware userMiddleware
         )
         {
             _staticItemStorage = staticItemStorage;
             _dbContext = dbContext;
             _tokenService = tokenService;
+            _userMiddleware = userMiddleware;
         }
 
         [HttpGet("getToken.php")]
@@ -196,10 +200,55 @@ namespace Api.Controllers
         }
 
         [HttpPost("_changecode.php")]
-        public IActionResult ChangeCode()
+        public async Task<IActionResult> ChangeCode([FromQuery] string code)
         {
             // https://www.youtube.com/watch?v=0E-RksBn4tc
-            return Ok("todo");
+
+            var user = await _userMiddleware.GetUserFromCookie(Request);
+
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            if (code.Length < 8)
+            {
+                return BadRequest("bad length");
+            }
+
+            var existingPromocode = await _dbContext.UserPromocodes.FirstOrDefaultAsync(x =>
+                x.TextValue == code
+            );
+
+            if (existingPromocode != null)
+            {
+                return BadRequest("code exists, try different one");
+            }
+
+            var userPromocode = await _dbContext.UserPromocodes.FirstOrDefaultAsync(x =>
+                x.UserId == user.Id
+            );
+
+            if (userPromocode != null)
+            {
+                userPromocode.TextValue = code;
+            }
+            else
+            {
+                userPromocode = new UserPromocode
+                {
+                    Id = Ulid.NewUlid().ToString(),
+                    TextValue = code,
+                    UserId = user.Id,
+                    Amount = 500,
+                };
+
+                await _dbContext.UserPromocodes.AddAsync(userPromocode);
+            }
+
+            await _dbContext.SaveChangesAsync();
+
+            return Ok(userPromocode.TextValue);
         }
 
         [HttpPost("_support.php")]
