@@ -74,7 +74,7 @@ namespace Api.Controllers
                 Numbers[2] = RouletteUtility.GetBiggestBet(bets);
                 Numbers[3] = RouletteUtility.GetBiggestWin(bets);
 
-                var table = doc.DocumentNode.SelectSingleNode("//table");
+                var table = doc.DocumentNode.SelectSingleNode("//body/div[3]/table");
 
                 for (int i = 0; i < Numbers.Length; i++)
                 {
