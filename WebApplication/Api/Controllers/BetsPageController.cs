@@ -1,6 +1,7 @@
 ﻿using System.Text;
+using Api.Database;
+using Api.Database.Models;
 using Api.Middleware;
-using Api.Models;
 using Api.Services;
 using Api.Utils;
 using HtmlAgilityPack;

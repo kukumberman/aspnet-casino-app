@@ -1,4 +1,5 @@
-﻿using Api.Repositories;
+﻿using Api.Database;
+using Api.Repositories;
 using Api.Services;
 using Api.Utils;
 using Microsoft.AspNetCore.Authorization;

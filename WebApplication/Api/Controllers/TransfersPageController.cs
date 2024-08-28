@@ -1,6 +1,6 @@
 ﻿using System.Text;
+using Api.Database.Models;
 using Api.Middleware;
-using Api.Models;
 using Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.FileProviders;

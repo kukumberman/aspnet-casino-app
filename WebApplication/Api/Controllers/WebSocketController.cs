@@ -2,6 +2,7 @@
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using Api.Database;
 using Api.Services;
 using Api.Utils;
 using Microsoft.AspNetCore.Mvc;

@@ -1,6 +1,7 @@
 ﻿using System.Text;
 using System.Text.RegularExpressions;
-using Api.Models;
+using Api.Database;
+using Api.Database.Models;
 using Api.Services;
 using Api.Utils;
 using Microsoft.AspNetCore.Mvc;

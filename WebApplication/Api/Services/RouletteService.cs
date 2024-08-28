@@ -1,6 +1,7 @@
 ﻿using System.Net.WebSockets;
 using Api.Controllers;
-using Api.Models;
+using Api.Database;
+using Api.Database.Models;
 using Api.Models.Legacy;
 using Api.Utils;
 using Microsoft.EntityFrameworkCore;

@@ -1,5 +1,6 @@
 ﻿using System.Security.Claims;
 using System.Text.Json;
+using Api.Database;
 using Api.Middleware;
 using Api.Models;
 using Api.Models.Legacy;

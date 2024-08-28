@@ -1,5 +1,6 @@
 ﻿using System.Data;
-using Api.Models;
+using Api.Database;
+using Api.Database.Models;
 using Api.Utils;
 using Microsoft.EntityFrameworkCore;
 

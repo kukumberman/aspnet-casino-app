@@ -1,4 +1,5 @@
-﻿using Api.Models;
+﻿using Api.Database;
+using Api.Database.Models;
 using Api.Repositories;
 using Api.Utils;
 using Microsoft.EntityFrameworkCore;

@@ -1,4 +1,5 @@
-﻿using Api.Models;
+﻿using Api.Database;
+using Api.Database.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Services

@@ -1,4 +1,4 @@
-﻿namespace Api.Models
+﻿namespace Api.Database.Models
 {
     public sealed class User
     {

@@ -1,6 +1,7 @@
 ﻿using System.Security.Claims;
 using Api.Controllers;
-using Api.Models;
+using Api.Database;
+using Api.Database.Models;
 using Api.Services;
 using Microsoft.EntityFrameworkCore;
 

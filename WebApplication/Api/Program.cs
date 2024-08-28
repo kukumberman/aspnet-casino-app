@@ -1,5 +1,6 @@
 using System.Net.WebSockets;
 using Api.Controllers;
+using Api.Database;
 using Api.Middleware;
 using Api.Models;
 using Api.Repositories;
