@@ -28,8 +28,26 @@ namespace Api
 
             builder.Services.AddDbContext<CasinoDbContext>(options =>
             {
-                var connectionString = builder.Configuration.GetConnectionString("SqlServer");
-                options.UseSqlServer(connectionString);
+                var key = builder.Configuration.GetValue<string>("ConnectionStringKey");
+
+                var connectionString = builder.Configuration.GetConnectionString(key);
+
+                var migrationAssemblyname = string.Format("Api.Migrations.{0}", key);
+
+                if (key == "SqlServer")
+                {
+                    options.UseSqlServer(
+                        connectionString,
+                        x => x.MigrationsAssembly(migrationAssemblyname)
+                    );
+                }
+                else if (key == "Npgsql")
+                {
+                    options.UseNpgsql(
+                        connectionString,
+                        x => x.MigrationsAssembly(migrationAssemblyname)
+                    );
+                }
             });
 
             var jwtSigningKey = builder.Configuration.GetValue<string>(
@@ -74,6 +92,12 @@ namespace Api
             builder.Services.AddSingleton(new PhysicalFileProvider(baseUrl));
 
             var app = builder.Build();
+
+            using (var scope = app.Services.CreateScope())
+            {
+                var dbContext = scope.ServiceProvider.GetRequiredService<CasinoDbContext>();
+                dbContext.Database.Migrate();
+            }
 
             // Configure the HTTP request pipeline.
             if (app.Environment.IsDevelopment())

@@ -21,6 +21,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Api.Database\Api.Database.csproj" />
+    <ProjectReference Include="..\Api.Migrations.Npgsql\Api.Migrations.Npgsql.csproj" />
+    <ProjectReference Include="..\Api.Migrations.SqlServer\Api.Migrations.SqlServer.csproj" />
   </ItemGroup>
 
 </Project>
