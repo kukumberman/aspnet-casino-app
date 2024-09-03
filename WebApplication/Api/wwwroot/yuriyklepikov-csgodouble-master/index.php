@@ -327,7 +327,7 @@
 </div>
 <div id="mainpage" style="padding-left:15px;padding-right:15px;position:relative;margin-left:50px">
 
-	<div class="alert alert-warning text-center" style="margin-bottom:5px;margin-top:5px"><button type="button" class="close" data-dismiss="alert">&times;</button><b><i class='fa fa-exclamation-triangle'></i> Placed a bet on roll #138351 (~12:00 AM EST)? Read what happened <a target='_blank' href='http://steamcommunity.com/groups/csgodoubledotcom/discussions/0/458605613408544687/'>here</a>.</b></div>
+	<div class="alert alert-success text-center" style="margin-bottom:5px;margin-top:5px"><button type="button" class="close" data-dismiss="alert">&times;</button><b><i class='fa fa-dollar'></i> Use promocode "GLORY2UKRAINE" and get 1000 coins for free!</b></div>
 	<div class="progress text-center" style="height:50px;margin-bottom:5px;margin-top:5px">
 		<span  id="banner"></span>
 		<div class="progress-bar progress-bar-danger" id="counter"></div>
