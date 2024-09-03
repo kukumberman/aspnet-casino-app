@@ -22,6 +22,13 @@ namespace Api.Database
             base.OnModelCreating(modelBuilder);
 
             modelBuilder.Entity<UserRole>().HasKey(x => new { x.UserId, x.RoleId });
+
+            modelBuilder
+                .Entity<UserPromocode>()
+                .HasOne(x => x.User)
+                .WithMany()
+                .HasForeignKey(up => up.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

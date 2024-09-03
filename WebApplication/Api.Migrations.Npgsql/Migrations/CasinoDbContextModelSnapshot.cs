@@ -239,7 +239,8 @@ namespace Api.Migrations.Npgsql.Migrations
                 {
                     b.HasOne("Api.Database.Models.User", "User")
                         .WithMany()
-                        .HasForeignKey("UserId");
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("User");
                 });
