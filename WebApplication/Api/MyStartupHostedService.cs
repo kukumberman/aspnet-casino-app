@@ -1,5 +1,7 @@
 ﻿using Api.Database;
 using Api.Database.Models;
+using Api.Migrations;
+using Api.Models;
 using Api.Repositories;
 using Api.Utils;
 using Microsoft.EntityFrameworkCore;
@@ -41,6 +43,7 @@ namespace Api
             await AddRoles();
             await AddUsers();
             await AssignAdminRole();
+            await AddPromocodes();
 
             await _dbContext.SaveChangesAsync();
         }
@@ -115,6 +118,71 @@ namespace Api
                     await _roleRepository.AssignRoleAsync(user, RoleRepository.Admin);
                 }
             }
+        }
+
+        private async Task AddPromocodes()
+        {
+            static bool Parse(string str, out string code, out int amount)
+            {
+                code = "";
+                amount = 0;
+
+                var args = str.Split(":");
+
+                if (args.Length != 2)
+                {
+                    return false;
+                }
+
+                if (!int.TryParse(args[1], out var amountAsNumber))
+                {
+                    return false;
+                }
+
+                if (amountAsNumber <= 0)
+                {
+                    return false;
+                }
+
+                code = args[0];
+                amount = amountAsNumber;
+
+                return true;
+            }
+
+            if (_appPrivateConfig.Promocodes == null)
+            {
+                return;
+            }
+
+            foreach (var str in _appPrivateConfig.Promocodes)
+            {
+                if (!Parse(str, out var code, out int amount))
+                {
+                    continue;
+                }
+
+                var existingPromocode = await _dbContext.UserPromocodes.FirstOrDefaultAsync(x =>
+                    x.TextValue == code
+                );
+
+                if (existingPromocode != null)
+                {
+                    continue;
+                }
+
+                var promocode = new UserPromocode
+                {
+                    Id = Ulid.NewUlid().ToString(),
+                    TextValue = code,
+                    UserId = null,
+                    Amount = amount,
+                };
+
+                await _dbContext.UserPromocodes.AddAsync(promocode);
+            }
+
+            await _dbContext.SaveChangesAsync();
         }
     }
 }

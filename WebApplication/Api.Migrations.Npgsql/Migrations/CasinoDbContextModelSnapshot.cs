@@ -189,7 +189,6 @@ namespace Api.Migrations.Npgsql.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("UserId")
-                        .IsRequired()
                         .HasColumnType("text");
 
                     b.HasKey("Id");
@@ -240,9 +239,7 @@ namespace Api.Migrations.Npgsql.Migrations
                 {
                     b.HasOne("Api.Database.Models.User", "User")
                         .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("UserId");
 
                     b.Navigation("User");
                 });

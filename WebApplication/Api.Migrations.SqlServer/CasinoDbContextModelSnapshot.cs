@@ -22,7 +22,7 @@ namespace Api.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("Api.Models.BalanceTransfer", b =>
+            modelBuilder.Entity("Api.Database.Models.BalanceTransfer", b =>
                 {
                     b.Property<int>("Id")
                         .HasColumnType("int");
@@ -50,7 +50,7 @@ namespace Api.Migrations
                     b.ToTable("BalanceTransfers");
                 });
 
-            modelBuilder.Entity("Api.Models.Role", b =>
+            modelBuilder.Entity("Api.Database.Models.Role", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("nvarchar(450)");
@@ -68,7 +68,7 @@ namespace Api.Migrations
                     b.ToTable("Roles");
                 });
 
-            modelBuilder.Entity("Api.Models.RouletteRollSingle", b =>
+            modelBuilder.Entity("Api.Database.Models.RouletteRollSingle", b =>
                 {
                     b.Property<int>("RoundId")
                         .HasColumnType("int");
@@ -89,7 +89,7 @@ namespace Api.Migrations
                     b.ToTable("RouletteRolls");
                 });
 
-            modelBuilder.Entity("Api.Models.RouletteRollsAtDate", b =>
+            modelBuilder.Entity("Api.Database.Models.RouletteRollsAtDate", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -113,7 +113,7 @@ namespace Api.Migrations
                     b.ToTable("RouletteRollsAtDate");
                 });
 
-            modelBuilder.Entity("Api.Models.User", b =>
+            modelBuilder.Entity("Api.Database.Models.User", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("nvarchar(450)");
@@ -148,7 +148,7 @@ namespace Api.Migrations
                     b.ToTable("Users");
                 });
 
-            modelBuilder.Entity("Api.Models.UserBet", b =>
+            modelBuilder.Entity("Api.Database.Models.UserBet", b =>
                 {
                     b.Property<int>("Id")
                         .HasColumnType("int");
@@ -176,7 +176,7 @@ namespace Api.Migrations
                     b.ToTable("UserBets");
                 });
 
-            modelBuilder.Entity("Api.Models.UserPromocode", b =>
+            modelBuilder.Entity("Api.Database.Models.UserPromocode", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("nvarchar(450)");
@@ -189,7 +189,6 @@ namespace Api.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("UserId")
-                        .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
@@ -199,7 +198,7 @@ namespace Api.Migrations
                     b.ToTable("UserPromocodes");
                 });
 
-            modelBuilder.Entity("Api.Models.UserRole", b =>
+            modelBuilder.Entity("Api.Database.Models.UserRole", b =>
                 {
                     b.Property<string>("UserId")
                         .HasColumnType("nvarchar(450)");
@@ -214,9 +213,9 @@ namespace Api.Migrations
                     b.ToTable("UserRoles");
                 });
 
-            modelBuilder.Entity("Api.Models.RouletteRollSingle", b =>
+            modelBuilder.Entity("Api.Database.Models.RouletteRollSingle", b =>
                 {
-                    b.HasOne("Api.Models.RouletteRollsAtDate", "Roll")
+                    b.HasOne("Api.Database.Models.RouletteRollsAtDate", "Roll")
                         .WithMany("Rolls")
                         .HasForeignKey("RollId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -225,9 +224,9 @@ namespace Api.Migrations
                     b.Navigation("Roll");
                 });
 
-            modelBuilder.Entity("Api.Models.UserBet", b =>
+            modelBuilder.Entity("Api.Database.Models.UserBet", b =>
                 {
-                    b.HasOne("Api.Models.RouletteRollSingle", "Round")
+                    b.HasOne("Api.Database.Models.RouletteRollSingle", "Round")
                         .WithMany()
                         .HasForeignKey("RoundId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -236,20 +235,18 @@ namespace Api.Migrations
                     b.Navigation("Round");
                 });
 
-            modelBuilder.Entity("Api.Models.UserPromocode", b =>
+            modelBuilder.Entity("Api.Database.Models.UserPromocode", b =>
                 {
-                    b.HasOne("Api.Models.User", "User")
+                    b.HasOne("Api.Database.Models.User", "User")
                         .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("UserId");
 
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Api.Models.UserRole", b =>
+            modelBuilder.Entity("Api.Database.Models.UserRole", b =>
                 {
-                    b.HasOne("Api.Models.Role", "Role")
+                    b.HasOne("Api.Database.Models.Role", "Role")
                         .WithMany()
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -258,7 +255,7 @@ namespace Api.Migrations
                     b.Navigation("Role");
                 });
 
-            modelBuilder.Entity("Api.Models.RouletteRollsAtDate", b =>
+            modelBuilder.Entity("Api.Database.Models.RouletteRollsAtDate", b =>
                 {
                     b.Navigation("Rolls");
                 });
