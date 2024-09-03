@@ -101,5 +101,18 @@ namespace Api.Controllers
 
             return Ok();
         }
+
+        [HttpGet("ExportRollsToCsv")]
+        public async Task<IActionResult> ExportRollsToCsv()
+        {
+            var rollsAtDate = await _dbContext
+                .RouletteRollsAtDate.Include(x => x.Rolls)
+                .ToListAsync();
+
+            var text = ExportToCsv.Stringify(rollsAtDate);
+            var bytes = System.Text.Encoding.UTF8.GetBytes(text);
+
+            return File(bytes, "text/csv", "rolls.csv");
+        }
     }
 }
