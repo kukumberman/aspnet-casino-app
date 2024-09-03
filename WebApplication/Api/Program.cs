@@ -187,7 +187,7 @@ namespace Api
 
         private static void WebSocketController_OnMessage(WebSocket socket, string message)
         {
-            Console.WriteLine(message);
+            //Console.WriteLine(message);
         }
     }
 }
