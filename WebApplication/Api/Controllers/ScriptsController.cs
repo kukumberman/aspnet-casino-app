@@ -220,6 +220,14 @@ namespace Api.Controllers
 
             await _promocodeService.ImmediatelyRedeemCodeByUser(user, promocode);
 
+            var socket = WebSocketController.GetSocketByUserId(user.Id);
+
+            if (socket != null)
+            {
+                var response = new BalanceServerMessage { balance = user.Balance };
+                await WebSocketController.SendJsonObjectAsync(socket, response);
+            }
+
             return ResponseSuccess(promocode.Amount);
         }
 
