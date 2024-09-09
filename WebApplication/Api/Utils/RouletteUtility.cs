@@ -141,7 +141,7 @@ namespace Api.Utils
             return bets.Where(IsWinnerBet)
                 .Select(x => GetBetProfit(x, true))
                 .OrderByDescending(x => x)
-                .First();
+                .FirstOrDefault();
         }
     }
 }
