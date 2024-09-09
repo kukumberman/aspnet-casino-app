@@ -15,6 +15,7 @@ namespace Api.Services
 
         public DiscordService(IServer server, IConfiguration configuration)
         {
+            // Dima: returns "http://*:8080" when running in container, thats not what we want
             var feature = server.Features.Get<IServerAddressesFeature>();
             var baseUrl = feature.Addresses.ToArray()[0];
             _callbackUrl = baseUrl + CallbackPath;
@@ -22,6 +23,14 @@ namespace Api.Services
             var section = configuration.GetRequiredSection("AppPrivateConfig:Discord");
             _clientId = section["ClientId"];
             _clientSecret = section["ClientSecret"];
+            var baseCallbackUrl = section["BaseCallbackUrl"];
+
+            _callbackUrl = baseCallbackUrl + CallbackPath;
+
+            if (string.IsNullOrEmpty(baseCallbackUrl))
+            {
+                throw new ArgumentNullException(nameof(baseCallbackUrl));
+            }
 
             if (string.IsNullOrEmpty(_clientId))
             {

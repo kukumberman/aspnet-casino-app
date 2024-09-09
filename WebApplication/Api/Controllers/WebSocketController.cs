@@ -138,6 +138,11 @@ namespace Api.Controllers
 
         public static async Task SendTextAsync(WebSocket socket, string text)
         {
+            if (socket.State != WebSocketState.Open)
+            {
+                return;
+            }
+
             var bytes = Encoding.UTF8.GetBytes(text);
             var buffer = new ArraySegment<byte>(bytes);
 

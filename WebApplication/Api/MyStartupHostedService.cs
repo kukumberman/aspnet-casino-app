@@ -1,7 +1,5 @@
 ﻿using Api.Database;
 using Api.Database.Models;
-using Api.Migrations;
-using Api.Models;
 using Api.Repositories;
 using Api.Utils;
 using Microsoft.EntityFrameworkCore;
@@ -30,11 +28,6 @@ namespace Api
 
         public async Task StartAsync(CancellationToken cancellationToken)
         {
-            if (!_env.IsDevelopment())
-            {
-                return;
-            }
-
             using var scope = _serviceProvider.CreateScope();
 
             _dbContext = scope.ServiceProvider.GetRequiredService<CasinoDbContext>();

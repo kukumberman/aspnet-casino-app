@@ -26,6 +26,26 @@ namespace Api
             // Add services to the container.
             SetupStaticItems(builder);
 
+#pragma warning disable ASP0013
+            builder.WebHost.ConfigureAppConfiguration(
+                (hostingContext, config) =>
+                {
+                    var isRender = Environment.GetEnvironmentVariable("RENDER") == "true";
+                    var isContainer =
+                        Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true";
+
+                    if (isRender)
+                    {
+                        config.AddJsonFile("/etc/secrets/appsettings.Render.json");
+                    }
+                    else if (isContainer)
+                    {
+                        config.AddJsonFile("./appsettings.Docker.json");
+                    }
+                }
+            );
+#pragma warning restore ASP0013
+
             builder.Services.AddDbContext<CasinoDbContext>(options =>
             {
                 var key = builder.Configuration.GetValue<string>("ConnectionStringKey");
@@ -100,7 +120,10 @@ namespace Api
             }
 
             // Configure the HTTP request pipeline.
-            if (app.Environment.IsDevelopment())
+            if (
+                app.Environment.IsDevelopment()
+                || app.Configuration.GetValue<bool>("UseSwaggerInProduction")
+            )
             {
                 app.UseSwagger();
                 app.UseSwaggerUI();
