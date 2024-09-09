@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using Api.Database;
+using Api.Models.Legacy;
 using Api.Services;
 using Api.Utils;
 using Microsoft.AspNetCore.Mvc;
@@ -23,6 +24,7 @@ namespace Api.Controllers
 
         private readonly IServiceProvider _serviceProvider;
         private readonly TokenService _tokenService;
+        private readonly ILogger _logger;
 
         private const int BufferLength = 1024 * 4;
         private byte[] _buffer = new byte[BufferLength];
@@ -30,10 +32,15 @@ namespace Api.Controllers
 
         private MessageDispatcher _messageDispatcher = new("type");
 
-        public WebSocketController(IServiceProvider serviceProvider, TokenService tokenService)
+        public WebSocketController(
+            IServiceProvider serviceProvider,
+            TokenService tokenService,
+            ILogger<WebSocketController> logger
+        )
         {
             _serviceProvider = serviceProvider;
             _tokenService = tokenService;
+            _logger = logger;
         }
 
         [Route("/ws/{token}")]
@@ -73,7 +80,27 @@ namespace Api.Controllers
                 return;
             }
 
+            RemoveAbortedConnections();
+
             using var webSocket = await HttpContext.WebSockets.AcceptWebSocketAsync();
+
+            if (UserIdToConnection.ContainsKey(userId))
+            {
+                var response = new ErrorServerMessage
+                {
+                    error = "You already connected in other tab.",
+                };
+
+                await SendJsonObjectAsync(webSocket, response);
+
+                await webSocket.CloseAsync(
+                    WebSocketCloseStatus.NormalClosure,
+                    null,
+                    HttpContext.RequestAborted
+                );
+
+                return;
+            }
 
             var listener = new WebsocketMessageListener(webSocket, userId, _serviceProvider);
 
@@ -134,6 +161,37 @@ namespace Api.Controllers
             }
 
             return false;
+        }
+
+        private void RemoveAbortedConnections()
+        {
+            // Dima:
+            // for unknown reason when running in docker container and client closes browser page - message with CloseStatus is not recevied
+            // socket connection stays present in collection with Aborted state
+            // which causes memory leak in long running process
+
+            for (int i = Connections.Count - 1; i >= 0; i--)
+            {
+                var socket = Connections[i];
+
+                if (socket.State == WebSocketState.Aborted)
+                {
+                    Connections.RemoveAt(i);
+
+                    if (ConnectionToUserId.Remove(socket, out var socketUserId))
+                    {
+                        UserIdToConnection.Remove(socketUserId);
+                    }
+                }
+            }
+
+            if (
+                Connections.Count != ConnectionToUserId.Count
+                || Connections.Count != UserIdToConnection.Count
+            )
+            {
+                _logger.LogError("this should never happen");
+            }
         }
 
         public static async Task SendTextAsync(WebSocket socket, string text)
